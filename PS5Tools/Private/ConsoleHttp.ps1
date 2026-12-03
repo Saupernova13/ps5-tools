@@ -17,7 +17,10 @@ function Invoke-PS5ConsoleHttp {
     )
 
     $url = "http://${ComputerName}:${Port}${Path}"
-    $arguments = @('-s', '--max-time', "$TimeoutSec", '-X', $Method)
+    # pldmgr's mutation routes (/set_config, /upload, ...) sit behind a CSRF
+    # guard: without the X-PLDMGR-Request marker (or a same-origin header) the
+    # write is dropped, and some builds still answer "OK". Send it always.
+    $arguments = @('-s', '--max-time', "$TimeoutSec", '-X', $Method, '-H', 'X-PLDMGR-Request: 1')
     if ($Body) {
         $arguments += @('-H', 'Content-Type: application/json', '--data', $Body)
     }

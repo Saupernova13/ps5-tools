@@ -215,3 +215,27 @@ Describe 'Autoload request body' {
         }
     }
 }
+
+Describe 'Autoload write verification' {
+    BeforeAll {
+        $modulePath = Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1'
+        Import-Module $modulePath -Force
+    }
+
+    It 'throws when pldmgr stores a different list than the one sent' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'OK' } -ParameterFilter { $Method -eq 'POST' }
+            Mock Invoke-PS5ConsoleHttp { '{"AUTOLOAD_LIST":"kstuff.elf"}' } -ParameterFilter { $Method -eq 'GET' }
+            { Set-PS5PldmgrConfig -ComputerName 'console' -AutoloadList @('kstuff.elf', 'lpz_framegen.elf') } |
+                Should -Throw -ExpectedMessage '*stored a different autoload list*'
+        }
+    }
+
+    It 'returns the reply when the stored list matches' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'OK' } -ParameterFilter { $Method -eq 'POST' }
+            Mock Invoke-PS5ConsoleHttp { '{"AUTOLOAD_LIST":"kstuff.elf,lpz_framegen.elf"}' } -ParameterFilter { $Method -eq 'GET' }
+            Set-PS5PldmgrConfig -ComputerName 'console' -AutoloadList @('kstuff.elf', 'lpz_framegen.elf') | Should -Be 'OK'
+        }
+    }
+}

@@ -20,8 +20,9 @@ function New-PS5AutoloadBody {
 }
 
 function Set-PS5PldmgrConfig {
-    # Takes effect at the NEXT pldmgr start: a success reply only means the list
-    # was accepted, and the list currently loading still finishes (or crashes) first.
+    # The guard header (ConsoleHttp.ps1) is what makes this work at all. A
+    # success reply is not trusted: read the list back and compare, so a
+    # silently dropped write can never be reported as success again.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$ComputerName,
@@ -31,6 +32,15 @@ function Set-PS5PldmgrConfig {
     $body = New-PS5AutoloadBody -AutoloadList $AutoloadList
     $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method POST -Path '/set_config' -Body $body -TimeoutSec 4
     if (-not $raw) { throw "pldmgr did not accept set_config on ${ComputerName}:8084" }
+
+    $config = Get-PS5PldmgrConfig -ComputerName $ComputerName
+    $stored = @()
+    if ($config.AUTOLOAD_LIST) { $stored = @($config.AUTOLOAD_LIST -split ',') }
+    if (($stored -join ',') -ne (@($AutoloadList) -join ',')) {
+        throw ("pldmgr accepted set_config but stored a different autoload list.`n" +
+               "wanted: $($AutoloadList -join ',')`n" +
+               "stored: $($stored -join ',')")
+    }
     return $raw
 }
 
