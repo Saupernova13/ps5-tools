@@ -57,6 +57,7 @@ tailscale node key expires - re-auth `tailscale.elf` at the TV when it does.
 | `Invoke-PS5Payload` | Load a payload already on the console by pldmgr name |
 | `Get-PS5Autoload` / `Set-PS5Autoload` | Read / replace the boot chain; `-WaitMinutes` flashes in the crash window |
 | `Get-PS5Process` / `Stop-PS5Process` | pldmgr process list / kill by pid |
+| `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | List save images, export one title's saves (mount through garlic-savemgr, download decrypted, verify every size), clear a stale mount |
 | `Invoke-PS5SsmCommand` | STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT on :9112 |
 | `Watch-PS5Boot` | Verdict watcher for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | Wait for the chain to settle, inject a payload, measure the crash window |
@@ -91,6 +92,40 @@ To add a command: create `PS5Tools/Public/<Verb>-PS5<Noun>.ps1` with one functio
 (comment-based help included), add its name to `FunctionsToExport` in
 `PS5Tools.psd1`, reuse the Private layer instead of writing sockets, and add a
 test. Approved verbs, `PS5` noun prefix, `-ComputerName` for the console address.
+
+The save-data commands are `Private/SaveManager.ps1` (garlic-savemgr :8082
+client: records, mount, download) plus `Get-PS5Save`, `Receive-PS5Save` and
+`Dismount-PS5Save` in `Public/`.
+
+## Save data export
+
+A save on the console is a PFS-encrypted image (`sdimg_*`). FTP copies it as
+ciphertext, and no PC tool can open it: it can only be read by the console. So
+the export runs through **garlic-savemgr** (`:8082`), which mounts one image and
+serves the files inside it:
+
+```
+GET /api/saves -> GET /api/mount?idx=N -> GET /api/file list -> GET /api/download_file?name=... -> GET /api/unmount
+```
+
+The mount index is the save's position in `/api/saves`; the module attaches it at
+parse time, so nothing downstream counts entries by hand again.
+
+```powershell
+Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf      # once per boot, not in autoload
+Get-PS5Save -TitleId PPSA38500                          # what is there, with mount Index
+Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves\GTA6
+Dismount-PS5Save                                        # only if an export was interrupted
+```
+
+`Receive-PS5Save` writes one folder per image (`sdimg_SAVEDATASARC0000`, ...),
+checks every file against the size the payload reported, and unmounts in a
+`finally` block. Backups (`sdimg_sce_bu_*`) are skipped unless `-IncludeBackup`
+is passed.
+
+For re-importing those files into another build of a title, the container naming
+and header layout are documented in
+[`.ecosystem/ps5/saves.md`](../../.ecosystem/ps5/saves.md).
 
 ## Tests
 

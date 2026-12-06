@@ -30,3 +30,24 @@ function Invoke-PS5ConsoleHttp {
     }
     return ($output -join "`n")
 }
+
+function Receive-PS5HttpFile {
+    # Binary GET from a console service straight to disk (curl -o). Returns the
+    # bytes written so the caller can compare it with the size the service
+    # advertised: a truncated download or an error page can never pass as a file.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ComputerName,
+        [Parameter(Mandatory = $true)][int]$Port,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Destination,
+        [int]$TimeoutSec = 120
+    )
+
+    $url = "http://${ComputerName}:${Port}${Path}"
+    $output = & curl.exe -s --max-time $TimeoutSec -H 'X-PLDMGR-Request: 1' -o $Destination -w '%{size_download}' $url 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "HTTP GET $url failed (curl exit $LASTEXITCODE)"
+    }
+    return [int64]$output
+}

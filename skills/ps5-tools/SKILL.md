@@ -39,6 +39,7 @@ Do not hard-code an address in scripts, docs or commits.
 | `Get-PS5Log` | `Get-PS5Log -Log shadowmount -Pattern 'Installing|REG' -Tail 20`; `-Live` streams klogsrv; `-List` shows the catalogue |
 | `Send-PS5Elf` | `Send-PS5Elf -File .\payloads\lpz_framegen.elf` (raw bytes to elfldr :9021) |
 | `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr) |
+| `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | `Get-PS5Save -TitleId PPSA38500`; `Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves` (mounts the PFS image through garlic-savemgr :8082, downloads decrypted, verifies sizes, unmounts); `Dismount-PS5Save` clears a stale mount |
 | `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf')`; add `-WaitMinutes 30` to flash through a crash-loop window |
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid, kill a wedged payload or a port clash |
 | `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command EJECT` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
