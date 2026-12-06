@@ -1,6 +1,6 @@
 @{
     RootModule        = 'PS5Tools.psm1'
-    ModuleVersion     = '1.1.0'
+    ModuleVersion     = '1.2.0'
     GUID              = 'a4d2f7c1-9e83-4b6a-bf5d-2c7e91d40843'
     Author            = 'RaaViVi'
     CompanyName       = 'Unknown'
@@ -15,6 +15,7 @@
         'Get-PS5Item'
         'New-PS5Directory'
         'Remove-PS5Item'
+        'Remove-PS5Folder'
         'Move-PS5Item'
         'Send-PS5Item'
         'Receive-PS5Item'

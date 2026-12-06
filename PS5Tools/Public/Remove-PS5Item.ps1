@@ -5,8 +5,8 @@ Deletes a file (or, with -Directory, an empty directory) on the console.
 
 .DESCRIPTION
 DELE for files, RMD with -Directory. Non-empty directories are refused by
-ftpsrv. This changes the console: state what will be deleted and confirm with
-the user first.
+ftpsrv; use Remove-PS5Folder to delete a whole tree. This changes the console:
+state what will be deleted and confirm with the user first.
 
 .EXAMPLE
 Remove-PS5Item -Remote /data/homebrew/manual.lst

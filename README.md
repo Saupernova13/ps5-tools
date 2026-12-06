@@ -50,7 +50,8 @@ tailscale node key expires - re-auth `tailscale.elf` at the TV when it does.
 | `Send-PS5Item` / `Receive-PS5Item` | Stream a file up / down; `-DisableSelfDecryption` for original SELF bytes |
 | `Send-PS5Folder` | Upload a tree, skip unchanged by size, verify sizes; `-VerifyOnly` checks only; returns a summary object with a Problems list |
 | `New-PS5Directory` | mkdir -p on the console |
-| `Remove-PS5Item` | DELE a file, or RMD with `-Directory` |
+| `Remove-PS5Item` | DELE a file, or RMD with `-Directory` (empty directories only) |
+| `Remove-PS5Folder` | Recursive delete of a directory tree: files first, then directories deepest first; returns Files/Directories/Problems; `-WhatIf` never connects |
 | `Move-PS5Item` | RNFR/RNTO for files and directories - the atomic install step |
 | `Get-PS5Log` | Catalogued log read with `-Pattern`/`-Context`/`-Tail`/`-SaveTo`; `-List`; `-Live` streams klogsrv :3232 |
 | `Send-PS5Elf` | Validate the ELF magic and stream raw bytes to elfldr :9021 |
@@ -186,6 +187,8 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 - Login is on `USER` (230); `PASS` answers 502. This is normal.
 - `MKD` on an existing directory is `550 File exists`, and `SIZE` on a directory
   is a block count, so directory checks go through `CWD`.
+- `RMD` refuses a non-empty directory, so a tree has to be emptied depth first;
+  that is what `Remove-PS5Folder` does.
 - `SIZE` on a missing path is `213 18446744073709551615`, not 550; the client
   maps that sentinel to missing.
 - PASV advertises the console's interface IP, unreachable over tailscale, so the

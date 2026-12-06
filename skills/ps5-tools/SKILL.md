@@ -36,6 +36,7 @@ Do not hard-code an address in scripts, docs or commits.
 | `Send-PS5Item` / `Receive-PS5Item` | `Send-PS5Item -Local G:\Game.iso -Remote /data/games/Game.iso`; `Receive-PS5Item -Remote /user/app/PPSA00000/eboot.bin -Local .\eboot.bin -DisableSelfDecryption` |
 | `Send-PS5Folder` | `Send-PS5Folder -LocalRoot C:\dump\app0 -RemoteRoot /data/_install/PPSA00000` (skips unchanged; `-VerifyOnly`; returns an object with a Problems list; resumes when re-run) |
 | `New-PS5Directory` / `Remove-PS5Item` / `Move-PS5Item` | `New-PS5Directory -Remote /data/ps5-lsfg`; `Move-PS5Item -Remote /data/_install/PPSA00000 -To /data/homebrew/PPSA00000` |
+| `Remove-PS5Folder` | `Remove-PS5Folder -Remote /user/app/PPSA00000` (recursive: files first, then directories deepest first; `-WhatIf` never connects; returns Files/Directories/Problems) |
 | `Get-PS5Log` | `Get-PS5Log -Log shadowmount -Pattern 'Installing|REG' -Tail 20`; `-Live` streams klogsrv; `-List` shows the catalogue |
 | `Send-PS5Elf` | `Send-PS5Elf -File .\payloads\lpz_framegen.elf` (raw bytes to elfldr :9021) |
 | `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr) |
