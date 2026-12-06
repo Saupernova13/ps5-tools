@@ -1,6 +1,6 @@
 ---
 name: ps5-tools
-description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, disc eject, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, check its logs, load a payload, manage the boot chain, or power-cycle or eject it.
+description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, save-data export through garlic-savemgr, disc eject, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, copy or back up its save data, check its logs, load a payload, manage the boot chain, or power-cycle or eject it.
 ---
 
 # ps5-tools
@@ -75,6 +75,24 @@ auto-discovered, so list the full path in `/data/shadowmount/manual.lst`:
 @('/data/homebrew/PPSA00000.ffpkg') | Set-Content .\manual.lst -Encoding ASCII
 Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 ```
+
+## Copy save data off the console
+
+A save is a PFS-encrypted `sdimg_*` image: a plain FTP copy is ciphertext that no
+PC tool can read. Load the save manager once per boot, then export - it mounts
+each image, downloads the decrypted files, verifies every size and unmounts.
+
+```powershell
+Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf        # :8082, not in autoload
+Get-PS5Save -TitleId PPSA38500                           # records carry the mount Index
+Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves\GTA6
+Dismount-PS5Save                                        # only if an export was interrupted
+```
+
+One image is one slot, so a ten-slot title yields ten folders. `-User` takes the
+uid or the profile name; `-IncludeBackup` adds the console's `sce_bu_*` copies.
+If the PC dies mid-export an image stays mounted at `/data/mount_sd` - run
+`Dismount-PS5Save` before the next export.
 
 ## Crash recovery
 
