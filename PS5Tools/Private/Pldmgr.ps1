@@ -22,7 +22,8 @@ function New-PS5AutoloadBody {
 function Set-PS5PldmgrConfig {
     # The guard header (ConsoleHttp.ps1) is what makes this work at all. A
     # success reply is not trusted: read the list back and compare, so a
-    # silently dropped write can never be reported as success again.
+    # silently dropped write can never be reported as success again. The list
+    # takes effect at the NEXT pldmgr start; the one loading now still finishes.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$ComputerName,
