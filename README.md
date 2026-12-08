@@ -59,6 +59,7 @@ tailscale node key expires - re-auth `tailscale.elf` at the TV when it does.
 | `Get-PS5Autoload` / `Set-PS5Autoload` | Read / replace the boot chain; `-WaitMinutes` flashes in the crash window |
 | `Get-PS5Process` / `Stop-PS5Process` | pldmgr process list / kill by pid |
 | `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | List save images, export one title's saves (mount through garlic-savemgr, download decrypted, verify every size), clear a stale mount |
+| `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | Install an exported GTA VI save set into a PC runner (ASAV v1 to v2, slot headers built as the game writes them; `-WhatIf` first), and list slots the load menu would hide |
 | `Invoke-PS5SsmCommand` | STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT on :9112 |
 | `Watch-PS5Boot` | Verdict watcher for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | Wait for the chain to settle, inject a payload, measure the crash window |
@@ -124,9 +125,24 @@ checks every file against the size the payload reported, and unmounts in a
 `finally` block. Backups (`sdimg_sce_bu_*`) are skipped unless `-IncludeBackup`
 is passed.
 
-For re-importing those files into another build of a title, the container naming
-and header layout are documented in
-[`.ecosystem/ps5/saves.md`](../../.ecosystem/ps5/saves.md).
+### GTA VI saves into a PC runner
+
+`Install-PS5Gta6Save` turns that export into the save tree of the PC runners
+(CNF-Larp Community, Victory, darner): every `SARC` slot plus the autosave
+(`memory.dat` becomes `SARC0015`). It needs nothing extra. Close the game first.
+
+```powershell
+$saves = "$env:LOCALAPPDATA\CNF-Larp-Community\data\7952987A\saves\0009000000000001\00000000-0000-0000-0000-00007952987a"
+Install-PS5Gta6Save -Path D:\PS5-Saves\GTA6 -Destination $saves -WhatIf   # what changes
+Install-PS5Gta6Save -Path D:\PS5-Saves\GTA6 -Destination $saves           # backs up, then installs
+Test-PS5Gta6Save -Path $saves                                              # slots the menu would hide
+```
+
+The game lists a slot only if its 296-byte header carries the right data hash
+and checksum; a wrong one hides the slot with no error (`Listed = False`). The
+commands write them as the game does and never touch `Player` or
+`SettingsProfileSettings`. The format is documented in
+`%USERPROFILE%\.ecosystem\ps5\saves.md`.
 
 ## Tests
 

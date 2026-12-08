@@ -1,11 +1,11 @@
 @{
     RootModule        = 'PS5Tools.psm1'
-    ModuleVersion     = '1.2.0'
+    ModuleVersion     = '1.3.0'
     GUID              = 'a4d2f7c1-9e83-4b6a-bf5d-2c7e91d40843'
     Author            = 'RaaViVi'
     CompanyName       = 'Unknown'
     Copyright         = '(c) 2026 RaaViVi. All rights reserved.'
-    Description       = 'Tools for a jailbroken PS5: FTP file access, folder sync, log reading, payload loading (elfldr and pldmgr), autoload management, power/eject control over SystemStateManager, save-data export through garlic-savemgr, console discovery, and boot/install/stream watchers. Works over the LAN or a tailscale fallback address.'
+    Description       = 'Tools for a jailbroken PS5: FTP file access, folder sync, log reading, payload loading (elfldr and pldmgr), autoload management, power/eject control over SystemStateManager, save-data export through garlic-savemgr, GTA VI PC save install, console discovery, and boot/install/stream watchers. Works over the LAN or a tailscale fallback address.'
     PowerShellVersion = '5.1'
     FunctionsToExport = @(
         'Find-PS5Console'
@@ -27,6 +27,8 @@
         'Stop-PS5Process'
         'Get-PS5Save'
         'Receive-PS5Save'
+        'Install-PS5Gta6Save'
+        'Test-PS5Gta6Save'
         'Dismount-PS5Save'
         'Invoke-PS5SsmCommand'
         'Watch-PS5Boot'

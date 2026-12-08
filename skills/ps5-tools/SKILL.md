@@ -41,6 +41,7 @@ Do not hard-code an address in scripts, docs or commits.
 | `Send-PS5Elf` | `Send-PS5Elf -File .\payloads\lpz_framegen.elf` (raw bytes to elfldr :9021) |
 | `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr) |
 | `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | `Get-PS5Save -TitleId PPSA38500`; `Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves` (mounts the PFS image through garlic-savemgr :8082, downloads decrypted, verifies sizes, unmounts); `Dismount-PS5Save` clears a stale mount |
+| `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | `Install-PS5Gta6Save -Path D:\PS5-Saves\GTA6 -Destination $saves -WhatIf` converts an export and installs it into the PC game; `Test-PS5Gta6Save -Path $saves` lists slots the load menu would hide |
 | `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf')`; add `-WaitMinutes 30` to flash through a crash-loop window |
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid, kill a wedged payload or a port clash |
 | `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command EJECT` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
@@ -94,6 +95,14 @@ One image is one slot, so a ten-slot title yields ten folders. `-User` takes the
 uid or the profile name; `-IncludeBackup` adds the console's `sce_bu_*` copies.
 If the PC dies mid-export an image stays mounted at `/data/mount_sd` - run
 `Dismount-PS5Save` before the next export.
+
+### GTA VI saves into the PC game (CNF-Larp, Victory, darner)
+
+Export as above, close the game, then `Install-PS5Gta6Save -Path <export> -Destination <saves dir> -WhatIf`,
+then again without `-WhatIf` (it zips the PC saves into the export folder first). A slot
+missing from the in-game load menu means a bad header checksum: run
+`Test-PS5Gta6Save -Path <saves dir>` (`Listed = False` is hidden). Never hand-build or
+copy the `v1/1` header blob, and never install the PS5 `Player` profile.
 
 ## Crash recovery
 
