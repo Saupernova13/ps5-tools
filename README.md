@@ -83,7 +83,7 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Show-PS5Gui` | Open the desktop app (what `PS5Tools.cmd` runs) |
 | `Get-PS5ChildItem` | Raw LIST lines for a remote directory |
 | `Get-PS5Item` | `@{ RemotePath; Type = Directory/File/Missing; Size }` for a path |
-| `Send-PS5Item` / `Receive-PS5Item` | Stream a file up / down; `-DisableSelfDecryption` for original SELF bytes |
+| `Send-PS5Item` / `Receive-PS5Item` | Stream a file up (progress bar with MB/s; `-Resume` continues a dropped upload with APPE; remote size checked after) / down; `-DisableSelfDecryption` for original SELF bytes |
 | `Send-PS5Folder` | Upload a tree, skip unchanged by size, verify sizes (one listing per folder); `-VerifyOnly` checks only; reports progress (files, bytes, time left), shown as a bar in the GUI; returns a summary object with a Problems list |
 | `New-PS5Directory` | mkdir -p on the console |
 | `Remove-PS5Item` | DELE a file, or RMD with `-Directory` (empty directories only) |
@@ -91,9 +91,9 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Move-PS5Item` | RNFR/RNTO for files and directories - the atomic install step |
 | `Get-PS5Log` | Catalogued log read with `-Pattern`/`-Context`/`-Tail`/`-SaveTo`; `-List`; `-Live` streams klogsrv :3232 |
 | `Send-PS5Elf` | Validate the ELF magic and stream raw bytes to elfldr :9021 |
-| `Invoke-PS5Payload` | Load a payload already on the console by pldmgr name |
-| `Get-PS5Payload` | Installed payloads from pldmgr (Name, DisplayName, Version, Description, Path) |
-| `Get-PS5Autoload` / `Set-PS5Autoload` | Read / replace the boot chain; `-WaitMinutes` flashes in the crash window |
+| `Invoke-PS5Payload` | Load a payload already on the console: file name, pldmgr 0.6 slot (`local/vi-patch`) or path; POST, throws unless pldmgr answers `OK` |
+| `Get-PS5Payload` | Installed payloads from pldmgr (Name, DisplayName, Version, Description, Path, Slot) |
+| `Get-PS5Autoload` / `Set-PS5Autoload` | Read / replace the boot chain (pldmgr 0.6: slots such as `local/kstuff`, `!3000` pauses 3 s); `-WaitMinutes` flashes in the crash window |
 | `Get-PS5Process` / `Stop-PS5Process` | Running payloads as objects (Id, Name, MemoryMB, IsPayload; `-All` adds system processes, `-Raw` the JSON) / kill by pid |
 | `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | List save images, export one title's saves (mount through garlic-savemgr, download decrypted, verify every size), clear a stale mount |
 | `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | Install an exported GTA VI save set into a PC runner (ASAV v1 to v2, slot headers built as the game writes them; `-WhatIf` first), and list slots the load menu would hide |
@@ -155,7 +155,7 @@ The mount index is the save's position in `/api/saves`; the module attaches it a
 parse time, so nothing downstream counts entries by hand again.
 
 ```powershell
-Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf      # once per boot, not in autoload
+Invoke-PS5Payload -Name garlic-savemgr.elf              # once per boot, unless in autoload
 Get-PS5Save -TitleId PPSA38500                          # what is there, with mount Index
 Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves\GTA6
 Dismount-PS5Save                                        # only if an export was interrupted
@@ -213,7 +213,7 @@ jailbreak), do not hand-edit `autoload.txt` (pldmgr must rewrite it; stray `\r` 
 commas break it). Flash a known-good list through the crash window instead:
 
 ```powershell
-Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf') -WaitMinutes 30
+Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/ftpsrv') -WaitMinutes 30
 ```
 
 Arm it before the power-cycle: pldmgr answers within seconds of the jailbreak,
@@ -258,8 +258,10 @@ matching sizes are skipped.
 ## Installing an image-format title
 
 ShadowMount+ mounts `.ffpkg` (UFS, recommended), `.exfat` and `.ffpfs` images.
-In the tested build (1.7-beta5fix1) images in `/data/homebrew` were not
-auto-discovered, so list the full path in `/data/shadowmount/manual.lst`:
+ShadowMount+ 1.7beta12 installs an image dropped in `/data/homebrew` within one
+scan; stage it in `/data/_install` and `Move-PS5Item` it in. Only 1.7-beta5fix1
+needed the full path in `/data/shadowmount/manual.lst`, which still works for an
+image kept anywhere else:
 
 ```powershell
 @('/data/homebrew/PPSA00000.ffpkg') | Set-Content .\manual.lst -Encoding ASCII
@@ -276,8 +278,10 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
   that is what `Remove-PS5Folder` does.
 - `SIZE` on a missing path is `213 18446744073709551615`, not 550; the client
   maps that sentinel to missing.
-- PASV advertises the console's interface IP, unreachable over tailscale, so the
-  data channel always dials the control-connection host (`--ftp-skip-pasv-ip`).
+- PASV advertises the console's interface IP (`127.0.0.1` from ftpsrv 0.23),
+  unreachable from the PC, so the data channel always dials the control-connection
+  host (`--ftp-skip-pasv-ip`).
+- `APPE` appends to a file, which is how `Send-PS5Item -Resume` continues.
 - SELF files (`eboot.bin`, `.prx`) are decrypted on download; LIST/SIZE report
   decrypted sizes. Uploads are byte-exact. Use `Receive-PS5Item
   -DisableSelfDecryption` for the original bytes when verifying a hash.
@@ -295,7 +299,7 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 - Recover with a payload restart, not a reboot:
 
   ```powershell
-  Invoke-PS5Payload -Name ShadowMountPlus_1.7-beta5fix1.elf
+  Invoke-PS5Payload -Name shadowmountplus.elf
   ```
 
   On startup it removes stale mounts/links, installs queued sources and logs
@@ -325,8 +329,9 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 
 Uploading, deleting, ejecting, rebooting, shutting down or loading a payload
 changes the console. State what you are about to run and confirm with the user
-first. Never put two kstuff builds in one autoload list, and while a test-family
-kstuff is active, full power-off only - rest mode panics the kernel.
+first. Never put two kstuff builds in one autoload list. Rest mode panicked the
+kernel under the kstuff test builds; it is untried under kstuff NG, so use full
+power-off until it has been tested.
 
 The payload layout, ports, storage map and failure modes are documented in
 `%USERPROFILE%\.ecosystem\ps5\ps5.md` and `shadowmount.md` beside it.

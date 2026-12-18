@@ -60,9 +60,10 @@ Invoke-PS5LateLoad -Payload kstuff-1.15-12.60-dr-stable-mod-by-mrk.elf -SettleSe
     }
     Write-Host "$(Get-Date -Format 'HH:mm:ss') chain settled - INJECTING $Payload via pldmgr on $target"
 
-    $reply = Invoke-PS5ConsoleHttp -ComputerName $target -Port 8084 -Method GET -Path "/loadpayload:$Payload" -TimeoutSec 10
-    if ($null -eq $reply) {
-        return [pscustomobject]@{ Verdict = 'CHAIN-DOWN'; Target = $target; Payload = $Payload; Detail = 'pldmgr did not answer the injection' }
+    try {
+        $reply = Invoke-PS5LoadPayloadByName -ComputerName $target -PayloadName $Payload
+    } catch {
+        return [pscustomobject]@{ Verdict = 'CHAIN-DOWN'; Target = $target; Payload = $Payload; Detail = "$($_.Exception.Message)" }
     }
     Write-Host "loadpayload reply: $reply"
 

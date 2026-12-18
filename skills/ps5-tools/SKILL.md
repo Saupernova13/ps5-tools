@@ -40,18 +40,18 @@ agent can do all of this in the desktop app: `PS5Tools.cmd` in the repo root, or
 | `Show-PS5Gui` | Opens the desktop app for a person (needs `powershell -STA`); agents use the commands instead |
 | `Get-PS5ChildItem` | `Get-PS5ChildItem -Remote /data/homebrew` |
 | `Get-PS5Item` | `(Get-PS5Item -Remote /data/shadowmount/debug.log).Size` |
-| `Send-PS5Item` / `Receive-PS5Item` | `Send-PS5Item -Local G:\Game.iso -Remote /data/games/Game.iso`; `Receive-PS5Item -Remote /user/app/PPSA00000/eboot.bin -Local .\eboot.bin -DisableSelfDecryption` |
+| `Send-PS5Item` / `Receive-PS5Item` | `Send-PS5Item -Local G:\Game.iso -Remote /data/games/Game.iso` (progress bar with MB/s; `-Resume` continues a dropped upload with APPE); `Receive-PS5Item -Remote /user/app/PPSA00000/eboot.bin -Local .\eboot.bin -DisableSelfDecryption` |
 | `Send-PS5Folder` | `Send-PS5Folder -LocalRoot C:\dump\app0 -RemoteRoot /data/_install/PPSA00000` (skips unchanged; `-VerifyOnly`; Write-Progress with files, bytes and time left; returns an object with a Problems list; resumes when re-run) |
 | `New-PS5Directory` / `Remove-PS5Item` / `Move-PS5Item` | `New-PS5Directory -Remote /data/ps5-lsfg`; `Move-PS5Item -Remote /data/_install/PPSA00000 -To /data/homebrew/PPSA00000` |
 | `Remove-PS5Folder` | `Remove-PS5Folder -Remote /user/app/PPSA00000` (recursive: files first, then directories deepest first; `-WhatIf` never connects; returns Files/Directories/Problems) |
 | `Get-PS5Log` | `Get-PS5Log -Log shadowmount -Pattern 'Installing|REG' -Tail 20`; `-Live` streams klogsrv; `-List` shows the catalogue |
 | `Send-PS5Elf` | `Send-PS5Elf -File .\payloads\lpz_framegen.elf` (raw bytes to elfldr :9021) |
-| `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr) |
-| `Get-PS5Payload` | `Get-PS5Payload \| Format-Table Name, Version` (installed payloads; Name is what Invoke-PS5Payload and the autoload list take) |
+| `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr; a file name, a slot such as `local/vi-patch`, or a path; throws unless pldmgr answers `OK`) |
+| `Get-PS5Payload` | `Get-PS5Payload \| Format-Table Name, Slot` (installed payloads; Name is what Invoke-PS5Payload takes, Slot is what pldmgr 0.6 writes in the autoload list) |
 | `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | `Get-PS5Save -TitleId PPSA38500`; `Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves` (mounts the PFS image through garlic-savemgr :8082, downloads decrypted, verifies sizes, unmounts); `Dismount-PS5Save` clears a stale mount |
 | `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | `Install-PS5Gta6Save -Path D:\PS5-Saves\GTA6 -Destination $saves -WhatIf` converts an export and installs it into the PC game; `Test-PS5Gta6Save -Path $saves` lists slots the load menu would hide |
 | `Send-PS5Gta6Save` | `Send-PS5Gta6Save -Path $saves -WhatIf` writes PC GTA VI saves back into the PS5 save images (backs up the raw images, verifies by read-back); `-Slot SARC0015,SARC0003` limits it |
-| `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf')`; add `-WaitMinutes 30` to flash through a crash-loop window |
+| `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/ftpsrv')` (pldmgr 0.6: slots, `!<ms>` is a pause; bare file names still resolve); add `-WaitMinutes 30` to flash through a crash-loop window |
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid (objects: Id, Name, MemoryMB; `-All` adds system processes), kill a wedged payload or a port clash. Several payloads run as `payload.elf` |
 | `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command EJECT` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
 | `Watch-PS5Boot` | verdict object for an experiment boot: STABLE / CRASHED / TIMEOUT |
@@ -79,8 +79,10 @@ installs the title and logs `[REG] Installed NEW!` in the ShadowMount debug log.
 ## Install an image-format title
 
 ShadowMount+ mounts `.ffpkg` (UFS, recommended), `.exfat` and `.ffpfs` images.
-In the tested build (1.7-beta5fix1) images in `/data/homebrew` were not
-auto-discovered, so list the full path in `/data/shadowmount/manual.lst`:
+ShadowMount+ 1.7beta12 installs an image dropped in `/data/homebrew` within one
+scan. Stage it in `/data/_install` and `Move-PS5Item` it in, as for folders. Only
+1.7-beta5fix1 needed the full path in `/data/shadowmount/manual.lst`, which still
+works for an image kept anywhere else:
 
 ```powershell
 @('/data/homebrew/PPSA00000.ffpkg') | Set-Content .\manual.lst -Encoding ASCII
@@ -94,7 +96,7 @@ PC tool can read. Load the save manager once per boot, then export - it mounts
 each image, downloads the decrypted files, verifies every size and unmounts.
 
 ```powershell
-Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf        # :8082, not in autoload
+Invoke-PS5Payload -Name garlic-savemgr.elf               # :8082, skip if it is in autoload
 Get-PS5Save -TitleId PPSA38500                           # records carry the mount Index
 Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves\GTA6
 Dismount-PS5Save                                        # only if an export was interrupted
@@ -122,7 +124,9 @@ its image (`SARCnnnn` to `sdimg_SAVEDATASARCnnnn`, the autosave `SARC0015` to
 `sdimg_sce_sdmemory\memory.dat`, zero-padded to the fixed file size). The raw images are
 backed up over FTP first (`-BackupPath`, default `Documents\PS5-Saves\<TitleId>\console-backup-<date>`),
 each write is read back and compared, and `Player` / `SettingsProfileSettings` are never sent.
-A slot with no image on the console is `NoConsoleSlot`.
+A slot with no image on the console is `NoConsoleSlot`. After a console reset, first
+recreate the images from a raw `sdimg_*` backup through garlic's own import (web UI on
+:8082, Import), then send the PC slots into them.
 
 ## Crash recovery
 
@@ -132,7 +136,7 @@ A slot with no image on the console is `NoConsoleSlot`.
   cycle still crashes once; the power-cycle after it boots the new list:
 
   ```powershell
-  Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf') -WaitMinutes 30
+  Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/ftpsrv') -WaitMinutes 30
   ```
 
   Never hand-edit `/data/pldmgr/autoload.txt`: pldmgr must rewrite it, and a stray
@@ -140,7 +144,7 @@ A slot with no image on the console is `NoConsoleSlot`.
 - ShadowMount+ can crash on app exit. Recovery is a payload restart, not a reboot:
 
   ```powershell
-  Invoke-PS5Payload -Name ShadowMountPlus_1.7-beta5fix1.elf
+  Invoke-PS5Payload -Name shadowmountplus.elf
   ```
 
   Read the previous run's log after a crash: `Get-PS5Log -Log shadowmount-prev`.
@@ -175,8 +179,13 @@ SystemStateManager :9112. No administrator rights required.
 
 Uploading, deleting, ejecting, rebooting, shutting down or loading a payload
 changes the console. State what you are about to run and confirm with the user
-first. While a test-family kstuff is active, full power-off only - rest mode
-panics the kernel.
+first. Rest mode panicked the kernel under the kstuff test builds; it is untried
+under kstuff NG, so use full power-off until it has been tested.
+
+pldmgr 0.6 performs actions only on POST (a GET to `/loadpayload:` answers 405);
+the commands above already send POST. ftpsrv 0.23 advertises `127.0.0.1` in its
+PASV reply, so any other FTP client must ignore that address (curl
+`--ftp-skip-pasv-ip`); the module dials the control host itself.
 
 The payload layout, ports, storage map and failure modes are documented in
 `%USERPROFILE%\.ecosystem\ps5\ps5.md` and `shadowmount.md` beside it.
