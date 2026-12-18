@@ -275,6 +275,43 @@ Describe 'Autoload write verification' {
     }
 }
 
+Describe 'pldmgr actions (load and kill)' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
+
+    It 'loads a payload with POST, which pldmgr 0.6 requires' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'OK' } -ParameterFilter { $Method -eq 'POST' }
+            Mock Invoke-PS5ConsoleHttp { throw 'GET should not be sent' } -ParameterFilter { $Method -eq 'GET' }
+            Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'kstuff.elf' | Should -Be 'OK'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/loadpayload:kstuff.elf' }
+        }
+    }
+
+    It 'falls back to GET for older pldmgr builds' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { $null } -ParameterFilter { $Method -eq 'POST' }
+            Mock Invoke-PS5ConsoleHttp { 'OK' } -ParameterFilter { $Method -eq 'GET' }
+            Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'kstuff.elf' | Should -Be 'OK'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/loadpayload:kstuff.elf' }
+        }
+    }
+
+    It 'throws when neither method gets an answer' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { $null }
+            { Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'kstuff.elf' } |
+                Should -Throw -ExpectedMessage '*did not answer loadpayload*'
+        }
+    }
+
+    It 'kills a process with POST and returns the reply' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { '{"ok":true}' } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/process_kill?pid=42' }
+            Stop-PS5ProcessById -ComputerName 'console' -Id 42 | Should -Be '{"ok":true}'
+        }
+    }
+}
+
 Describe 'pldmgr payload and process lists' {
     BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
 

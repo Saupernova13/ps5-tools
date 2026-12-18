@@ -45,6 +45,25 @@ function Set-PS5PldmgrConfig {
     return $raw
 }
 
+function Invoke-PS5PldmgrAction {
+    # Calls a pldmgr route that changes the console (/loadpayload:, /process_kill).
+    # pldmgr 0.6 takes these only as POST and answers GET with an empty 405;
+    # older builds took GET. Try POST first and fall back to GET when the reply
+    # is empty, so both generations work. Returns the body, or $null.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ComputerName,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [int]$TimeoutSec = 10
+    )
+
+    $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method POST -Path $Path -TimeoutSec $TimeoutSec
+    if ($null -eq $raw) {
+        $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path $Path -TimeoutSec $TimeoutSec
+    }
+    return $raw
+}
+
 function Invoke-PS5LoadPayloadByName {
     [CmdletBinding()]
     param(
@@ -52,7 +71,7 @@ function Invoke-PS5LoadPayloadByName {
         [Parameter(Mandatory = $true)][string]$PayloadName
     )
 
-    $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path "/loadpayload:$PayloadName" -TimeoutSec 10
+    $raw = Invoke-PS5PldmgrAction -ComputerName $ComputerName -Path "/loadpayload:$PayloadName"
     if ($null -eq $raw) { throw "pldmgr did not answer loadpayload:${PayloadName} on ${ComputerName}:8084" }
     return $raw
 }
@@ -130,5 +149,5 @@ function Stop-PS5ProcessById {
         [Parameter(Mandatory = $true)][int]$Id
     )
 
-    return (Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path "/process_kill?pid=$Id" -TimeoutSec 10)
+    return (Invoke-PS5PldmgrAction -ComputerName $ComputerName -Path "/process_kill?pid=$Id")
 }
