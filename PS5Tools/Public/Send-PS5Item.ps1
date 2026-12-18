@@ -51,7 +51,9 @@ Send-PS5Item -Local D:\Games\PS5\Game.pkg -Remote /data/_install/Game.pkg -Resum
         }
         $total = $session.SendFile($LocalPath, $Remote, $offset, $true)
         $remoteSize = $session.GetSize($Remote)
-        if ($remoteSize -ne $length) { throw "Upload of $Remote ended with $remoteSize bytes on the console, expected $length" }
+        if ($remoteSize -lt $length) { throw "Upload of $Remote ended with $remoteSize bytes on the console, expected $length" }
+        # ftpsrv reports a SELF file's (eboot.bin, .prx) decrypted size, which is larger
+        if ($remoteSize -gt $length) { Write-Warning "$Remote reports $remoteSize bytes, local $length (SELF file? verify with Receive-PS5Item -DisableSelfDecryption)" }
         return "UPLOAD OK $Remote ($total bytes)"
     }
 }

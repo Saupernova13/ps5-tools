@@ -438,7 +438,7 @@ Describe 'Send-PS5Item resume' {
             $s | Add-Member ScriptMethod SendFile {
                 param($l, $r, $offset, $progress)
                 $global:PS5TestItem.Calls.Add(@($offset, $progress)) | Out-Null
-                $global:PS5TestItem.Remote = 10
+                $global:PS5TestItem.Remote = if ($global:PS5TestItem.PSObject.Properties['After']) { $global:PS5TestItem.After } else { 10 }
                 [long]10
             }
             $s
@@ -467,6 +467,15 @@ Describe 'Send-PS5Item resume' {
         $global:PS5TestItem = [pscustomobject]@{ Remote = 99; Calls = (New-Object System.Collections.ArrayList) }
         { Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume } | Should -Throw -ExpectedMessage '*larger than the local*'
         $global:PS5TestItem.Calls.Count | Should -Be 0
+    }
+    It 'throws when the console ends up with fewer bytes than were sent' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; After = 6; Calls = (New-Object System.Collections.ArrayList) }
+        { Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x } | Should -Throw -ExpectedMessage '*ended with 6 bytes*'
+    }
+    It 'only warns when the console reports more bytes (a SELF file''s decrypted size)' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; After = 99; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/eboot.bin -ComputerName x -WarningVariable w -WarningAction SilentlyContinue | Should -BeLike 'UPLOAD OK*'
+        "$w" | Should -BeLike '*SELF file?*'
     }
     It 'without -Resume always starts at zero' {
         $global:PS5TestItem = [pscustomobject]@{ Remote = 4; Calls = (New-Object System.Collections.ArrayList) }
