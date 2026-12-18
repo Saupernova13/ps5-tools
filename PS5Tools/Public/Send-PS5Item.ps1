@@ -4,8 +4,10 @@ function Send-PS5Item {
 Uploads a local file to the console.
 
 .DESCRIPTION
-Streams the file to ftpsrv, so multi-GB packages work. Uploads are byte-exact
-(only downloads pass through SELF decryption). This changes the console.
+Streams the file to ftpsrv, so multi-GB packages work, with a progress bar.
+Uploads are byte-exact (only downloads pass through SELF decryption). The
+remote size is checked against the local one afterwards. A dropped upload is
+resumed by re-running the same command with -Resume. This changes the console.
 
 .PARAMETER Local
 Local file path.
@@ -13,13 +15,22 @@ Local file path.
 .PARAMETER Remote
 Remote destination path.
 
+.PARAMETER Resume
+Continue from the bytes already on the console (APPE). A missing remote file
+starts from zero, a complete one is left alone, a remote file larger than the
+local one is an error.
+
 .EXAMPLE
 Send-PS5Item -Local C:\Games\Game.iso -Remote /data/PCSX2/games/Game.iso
+
+.EXAMPLE
+Send-PS5Item -Local D:\Games\PS5\Game.pkg -Remote /data/_install/Game.pkg -Resume
 #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Local,
         [Parameter(Mandatory = $true)][string]$Remote,
+        [switch]$Resume,
         [string]$ComputerName = '',
         [int]$Port = 2121,
         [string]$Password = ''
@@ -30,7 +41,17 @@ Send-PS5Item -Local C:\Games\Game.iso -Remote /data/PCSX2/games/Game.iso
 
     Invoke-PS5FtpOperation -ComputerName $ComputerName -Port $Port -Password $Password -Operation {
         param($session)
-        $total = $session.SendFile($LocalPath, $Remote)
+        $length = (Get-Item -LiteralPath $LocalPath).Length
+        $offset = 0L
+        if ($Resume) {
+            $offset = $session.GetSize($Remote)
+            if ($offset -gt $length) { throw "Remote $Remote is larger than the local file ($offset > $length bytes); refusing to truncate it" }
+            if ($offset -eq $length) { return "UPLOAD OK $Remote ($length bytes, already complete)" }
+            if ($offset -lt 0) { $offset = 0L }
+        }
+        $total = $session.SendFile($LocalPath, $Remote, $offset, $true)
+        $remoteSize = $session.GetSize($Remote)
+        if ($remoteSize -ne $length) { throw "Upload of $Remote ended with $remoteSize bytes on the console, expected $length" }
         return "UPLOAD OK $Remote ($total bytes)"
     }
 }

@@ -425,3 +425,52 @@ Describe 'pldmgr 0.6 requests' {
         }
     }
 }
+
+Describe 'Send-PS5Item resume' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force
+        $global:PS5TestLocal = Join-Path $TestDrive 'item.bin'
+        [IO.File]::WriteAllBytes($global:PS5TestLocal, (New-Object byte[] 10))
+        Mock -ModuleName PS5Tools New-PS5FtpSession {
+            $s = [pscustomobject]@{ LastCode = 0 }
+            $s | Add-Member ScriptMethod Close { }
+            $s | Add-Member ScriptMethod GetSize { param($p) [long]$global:PS5TestItem.Remote }
+            $s | Add-Member ScriptMethod SendFile {
+                param($l, $r, $offset, $progress)
+                $global:PS5TestItem.Calls.Add(@($offset, $progress)) | Out-Null
+                $global:PS5TestItem.Remote = 10
+                [long]10
+            }
+            $s
+        }
+    }
+    AfterAll { Remove-Variable -Scope Global -Name PS5TestItem, PS5TestLocal -ErrorAction SilentlyContinue }
+    BeforeEach { $ProgressPreference = 'SilentlyContinue' }
+
+    It 'starts at zero (STOR) when the remote file is missing' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike 'UPLOAD OK /r/x.bin (10 bytes)'
+        $global:PS5TestItem.Calls.Count | Should -Be 1
+        $global:PS5TestItem.Calls[0][0] | Should -Be 0
+    }
+    It 'appends only the remaining bytes when the remote file is partial' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 4; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike 'UPLOAD OK*'
+        $global:PS5TestItem.Calls[0][0] | Should -Be 4
+    }
+    It 'sends nothing when the remote file is already complete' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 10; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike '*already complete*'
+        $global:PS5TestItem.Calls.Count | Should -Be 0
+    }
+    It 'throws and sends nothing when the remote file is larger than the local one' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 99; Calls = (New-Object System.Collections.ArrayList) }
+        { Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume } | Should -Throw -ExpectedMessage '*larger than the local*'
+        $global:PS5TestItem.Calls.Count | Should -Be 0
+    }
+    It 'without -Resume always starts at zero' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 4; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x | Should -BeLike 'UPLOAD OK*'
+        $global:PS5TestItem.Calls[0][0] | Should -Be 0
+    }
+}
