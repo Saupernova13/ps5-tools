@@ -52,8 +52,10 @@ function Invoke-PS5LoadPayloadByName {
         [Parameter(Mandatory = $true)][string]$PayloadName
     )
 
-    $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path "/loadpayload:$PayloadName" -TimeoutSec 10
+    $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method POST -Path "/loadpayload:$PayloadName" -TimeoutSec 10
     if ($null -eq $raw) { throw "pldmgr did not answer loadpayload:${PayloadName} on ${ComputerName}:8084" }
+    # 0.6 answers failures as plain text (HTTP 400/500) that curl -s hands back as success
+    if ("$raw".Trim() -ne 'OK') { throw "pldmgr refused loadpayload:${PayloadName}: $("$raw".Trim())" }
     return $raw
 }
 
@@ -65,15 +67,39 @@ function Get-PS5PldmgrUrl {
 }
 
 function ConvertFrom-PS5PayloadList {
-    # /list_payloads JSON -> one object per installed payload. Each payload sits
-    # in its own folder under /data/pldmgr/payloads/ (or on a USB stick); pldmgr
-    # loads it by file name, so Name is what Invoke-PS5Payload and the autoload
-    # list take. Meta (display name, version) is keyed by file name.
+    # /list_payloads JSON -> one object per installed payload. pldmgr loads by
+    # file name, path or (0.6) slot such as local/kstuff; the slot is what the
+    # autoload list holds. 0.5 had only paths plus a meta object keyed by file name.
     [CmdletBinding()]
     param([AllowEmptyString()][string]$Json)
 
     if (-not $Json -or -not $Json.Trim()) { return }
     $data = $Json | ConvertFrom-Json
+    if ($data.items) {
+        foreach ($item in @($data.items)) {
+            if (-not $item) { continue }
+            [pscustomobject]@{
+                Name        = "$($item.filename)"
+                DisplayName = "$($item.filename)"
+                Version     = ''
+                Description = ''
+                Path        = "$($item.path)"
+                Slot        = "$($item.slot)"
+            }
+        }
+        foreach ($usb in @($data.usb)) {
+            if ($usb -isnot [string] -or -not $usb) { continue }
+            [pscustomobject]@{
+                Name        = ($usb -split '/')[-1]
+                DisplayName = ($usb -split '/')[-1]
+                Version     = ''
+                Description = ''
+                Path        = $usb
+                Slot        = $usb
+            }
+        }
+        return
+    }
     foreach ($path in @($data.payloads)) {
         if (-not $path) { continue }
         $name = ($path -split '/')[-1]
@@ -85,6 +111,7 @@ function ConvertFrom-PS5PayloadList {
             Version     = if ($meta) { "$($meta.version)" } else { '' }
             Description = if ($meta) { "$($meta.description)" } else { '' }
             Path        = $path
+            Slot        = ''
         }
     }
 }
@@ -130,5 +157,5 @@ function Stop-PS5ProcessById {
         [Parameter(Mandatory = $true)][int]$Id
     )
 
-    return (Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path "/process_kill?pid=$Id" -TimeoutSec 10)
+    return (Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method POST -Path "/process_kill?pid=$Id" -TimeoutSec 10)
 }

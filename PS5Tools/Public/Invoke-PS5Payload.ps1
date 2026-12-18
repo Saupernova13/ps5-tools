@@ -11,10 +11,11 @@ payload after a config change means calling this. This changes the console:
 confirm with the user first.
 
 .PARAMETER Name
-Payload file name as pldmgr knows it, e.g. 'vi-patch.elf'.
+Payload file name ('garlic-savemgr.elf'), a pldmgr 0.6 slot ('local/vi-patch')
+or a full path. pldmgr 0.6 answers anything but OK as an error, which is thrown.
 
 .EXAMPLE
-Invoke-PS5Payload -Name vi-patch.elf
+Invoke-PS5Payload -Name garlic-savemgr.elf
 #>
     [CmdletBinding()]
     param(

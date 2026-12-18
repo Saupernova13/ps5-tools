@@ -291,6 +291,7 @@ Describe 'pldmgr payload and process lists' {
             $items[1].Name | Should -Be 'x.elf'
             $items[1].DisplayName | Should -Be 'x.elf'
             $items[1].Version | Should -Be ''
+            $items[0].Slot | Should -Be ''
         }
     }
     It 'gives nothing for an empty reply' {
@@ -385,5 +386,42 @@ Describe 'Folder upload progress' {
             $global:PS5TestFtp.Sizes | Should -Be 0
             $global:PS5TestFtp.Lists | Should -Be 4   # two folders, listed once to skip and once to check
         } finally { Remove-Variable -Scope Global -Name PS5TestFtp -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'pldmgr 0.6 requests' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
+
+    It 'loads a payload with POST and returns OK' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'OK' }
+            Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'garlic-savemgr.elf' | Should -Be 'OK'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/loadpayload:garlic-savemgr.elf' }
+        }
+    }
+    It 'throws when pldmgr answers anything but OK' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'Invalid payload name' }
+            { Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'nope.elf' } |
+                Should -Throw -ExpectedMessage '*refused loadpayload:nope.elf: Invalid payload name*'
+        }
+    }
+    It 'kills a process with POST' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { '{"ok":true,"message":"Killed"}' }
+            Stop-PS5ProcessById -ComputerName 'console' -Id 77 | Should -Match 'Killed'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/process_kill?pid=77' }
+        }
+    }
+    It 'parses the 0.6 items shape with slots' {
+        InModuleScope PS5Tools {
+            $json = '{"self":{},"items":[{"slot":"local/kstuff","path":"/data/pldmgr/payloads/local/kstuff/kstuff.elf","kind":"local","filename":"kstuff.elf"}],"usb":["/mnt/usb0/x.elf"],"payloads":["/data/pldmgr/payloads/local/kstuff/kstuff.elf"]}'
+            $items = @(ConvertFrom-PS5PayloadList -Json $json)
+            $items.Count | Should -Be 2
+            $items[0].Slot | Should -Be 'local/kstuff'
+            $items[0].Name | Should -Be 'kstuff.elf'
+            $items[0].Path | Should -Be '/data/pldmgr/payloads/local/kstuff/kstuff.elf'
+            $items[1].Slot | Should -Be '/mnt/usb0/x.elf'
+        }
     }
 }
