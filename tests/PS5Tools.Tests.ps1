@@ -331,7 +331,8 @@ Describe 'Folder upload progress' {
             $p = Get-PS5TransferProgress -FilesDone 500 -FilesTotal 1000 -BytesDone 500KB -BytesTotal 1000KB
             $p.Percent | Should -Be 50
             $p.SecondsRemaining | Should -Be -1
-            $p.Status | Should -Be '500 of 1,000 files, 500.0 KB of 1,000.0 KB'
+            # sizes and counts use the PC's own number format
+            $p.Status | Should -Be ('{0:N0} of {1:N0} files, {2:N1} KB of {3:N1} KB' -f 500, 1000, 500.0, 1000.0)
         }
     }
     It 'estimates time from the files this run sent, not the skipped ones' {
