@@ -23,7 +23,7 @@ always unmounted afterwards (that is what copies the change back to the console)
 
 CLOSE THE GAME ON THE PS5 FIRST. Use -WhatIf to see what would be written: it only
 reads the save list and makes no change on the console. The payload must be running:
-Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf
+Invoke-PS5Payload -Name garlic-savemgr.elf
 
 Emits one object per slot: Name, Title, ConsoleSave, ConsoleFile, Status (Written,
 Unchanged, WouldWrite, NoConsoleSlot, Invalid), BackupFile.

@@ -7,7 +7,7 @@ Lists the save data on the console: every user, PS4 and PS5 titles alike.
 Reads garlic-savemgr's save list (HTTP :8082) and returns one record per save
 image, with the Index that Receive-PS5Save uses to mount it. The payload must be
 running: it is not part of the boot chain and has to be loaded with
-Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf.
+Invoke-PS5Payload -Name garlic-savemgr.elf.
 
 A "save" here is one console image (sdimg_*), not one game slot: a PS5 title
 that keeps several slots shows up as several records. Backups (the console's

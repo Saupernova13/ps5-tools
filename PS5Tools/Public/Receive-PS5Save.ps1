@@ -12,7 +12,7 @@ size the payload advertised, and unmounts again - including when a download
 fails, so the payload is never left holding an image.
 
 The console-side payload must already be running:
-Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf
+Invoke-PS5Payload -Name garlic-savemgr.elf
 
 Destination is created when missing. Saves are placed in their own subfolder
 named after the console image (sdimg_SAVEDATASARC0000, ...), so slots and the
@@ -51,7 +51,7 @@ Receive-PS5Save -TitleId PPSA38500 -Destination D:\PS5-Saves\GTA6 -WhatIf
 
     foreach ($save in $saves) {
         $saveRoot = Join-Path $root $save.SaveName
-        if (-not $PSCmdlet.ShouldProcess("${target}:${($save.SaveName)} -> $saveRoot", 'Export save data')) { continue }
+        if (-not $PSCmdlet.ShouldProcess("${target}:$($save.SaveName) -> $saveRoot", 'Export save data')) { continue }
 
         $mounted = $null
         try {
