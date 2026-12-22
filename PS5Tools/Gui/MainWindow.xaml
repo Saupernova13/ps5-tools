@@ -231,7 +231,7 @@
             <!-- Power -->
             <TabItem Header="Power">
                 <StackPanel Margin="8">
-                    <TextBlock Style="{StaticResource Hint}" Text="Needs the SystemStateManager payload."/>
+                    <TextBlock Style="{StaticResource Hint}" Text="Eject disc works on its own. The other buttons need the SystemStateManager payload."/>
                     <WrapPanel>
                         <Button x:Name="PowerStatusButton" Content="Status"/>
                         <Button x:Name="PowerRebootButton" Content="Reboot"/>
