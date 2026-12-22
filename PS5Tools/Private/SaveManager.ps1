@@ -20,7 +20,7 @@ function Invoke-PS5SaveManagerApi {
     $raw = Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8082 -Method GET -Path $Path -TimeoutSec $TimeoutSec
     if ($null -eq $raw) {
         throw ("garlic-savemgr did not answer on ${ComputerName}:8082$Path. Load it first: " +
-               "Invoke-PS5Payload -Name garlic-savemgr_v1.13.1.elf")
+               "Invoke-PS5Payload -Name garlic-savemgr.elf")
     }
     return $raw
 }

@@ -20,18 +20,19 @@ crashes once (the old list is already loading); the power-cycle after it boots
 the new list.
 
 .PARAMETER AutoloadList
-Payload file names in boot order. kstuff first - nothing launches until the
-kernel is patched.
+Payload slots in boot order (Get-PS5Payload shows them; bare file names still
+resolve), kstuff first - nothing launches until the kernel is patched. !3000
+between two entries is a pause in milliseconds.
 
 .PARAMETER WaitMinutes
 Poll for the pldmgr window this long before giving up (default: flash
 immediately, console must already be up).
 
 .EXAMPLE
-Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf','ShadowMountPlus_1.7-beta5fix1.elf')
+Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/shadowmountplus','local/ftpsrv')
 
 .EXAMPLE
-Set-PS5Autoload -AutoloadList @('kstuff.elf','ftpsrv_v0.21.1.elf') -WaitMinutes 30
+Set-PS5Autoload -AutoloadList @('local/kstuff','local/ftpsrv') -WaitMinutes 30
 
 .OUTPUTS
 A verdict object: Flashed (bool), Target, Reply.
@@ -51,7 +52,6 @@ A verdict object: Flashed (bool), Target, Reply.
 
     # Crash-window mode: poll every known address, flash the first pldmgr that answers.
     $targets = @(Get-PS5HostCandidates $ComputerName)
-    if ($targets.Count -eq 0) { throw 'No -ComputerName, no PS5_HOST and no PS5_HOST_FALLBACK set' }
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     Write-Host "polling pldmgr :8084 on $($targets -join ', ') (up to $WaitMinutes min)..."
 

@@ -21,7 +21,7 @@ Absolute remote directory, e.g. /user/app/PPSA00000 or /data/_install/PPSA00000.
 
 .PARAMETER ComputerName
 Console address used exactly as given. When omitted, PS5_HOST is probed first,
-then the console's tailscale name, and the first address that answers wins.
+then PS5_HOST_FALLBACK, and the first address that answers wins.
 
 .EXAMPLE
 Remove-PS5Folder -Remote /user/app/PPSA00000

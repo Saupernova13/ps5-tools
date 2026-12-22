@@ -142,6 +142,19 @@ Describe 'Payloads tab helpers' {
             @(Test-PS5AutoloadList -AutoloadList @('kstuff.elf', 'ftpsrv.elf') -Installed @('kstuff.elf', 'ftpsrv.elf')).Count | Should -Be 0
         }
     }
+    It 'accepts pldmgr 0.6 slots and repeated pauses' {
+        InModuleScope PS5Tools {
+            $list = @('local/kstuff', '!3000', 'local/ftpsrv', '!3000', 'local/x')
+            @(Test-PS5AutoloadList -AutoloadList $list -Installed @('local/kstuff', 'kstuff.elf', 'local/ftpsrv', 'local/x')).Count | Should -Be 0
+            @(Test-PS5AutoloadList -AutoloadList @('!3000')).Blocking | Should -Be @($true)
+        }
+    }
+    It 'names a payload by its slot, or by its file name when pldmgr gives no slot' {
+        InModuleScope PS5Tools {
+            Get-PS5AutoloadEntry ([pscustomobject]@{ Name = 'kstuff.elf'; Slot = 'local/kstuff' }) | Should -Be 'local/kstuff'
+            Get-PS5AutoloadEntry ([pscustomobject]@{ Name = 'old.elf'; Slot = '' }) | Should -Be 'old.elf'
+        }
+    }
     It 'splits one refresh job''s output into payloads, processes and autoload' {
         InModuleScope PS5Tools {
             $results = @(

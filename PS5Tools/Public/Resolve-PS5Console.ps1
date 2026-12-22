@@ -26,9 +26,8 @@ $ps5 = Resolve-PS5Console
     )
 
     $tried = @(Get-PS5HostCandidates)
-    foreach ($candidate in $tried) {
-        if (Test-PS5Port -ComputerName $candidate -Port $Port -TimeoutMs $TimeoutMs) { return $candidate }
-    }
+    $answering = Find-PS5AnsweringHost -Targets $tried -Port $Port -TimeoutMs $TimeoutMs
+    if ($answering) { return $answering }
 
     Write-Host 'No saved address answered; scanning the local network...'
     $found = @(Find-PS5Console -Ports $Port -Save | Select-Object -First 1)

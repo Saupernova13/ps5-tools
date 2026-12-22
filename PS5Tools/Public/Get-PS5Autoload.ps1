@@ -4,8 +4,8 @@ function Get-PS5Autoload {
 Reads pldmgr's autoload list - the payload chain that arms at every jailbreak.
 
 .DESCRIPTION
-Returns the payload file names in boot order. pldmgr finds each name by
-searching /data/pldmgr/payloads/.
+Returns the entries in boot order: payload slots such as local/kstuff, and pauses
+such as !3000 (milliseconds).
 
 .EXAMPLE
 Get-PS5Autoload

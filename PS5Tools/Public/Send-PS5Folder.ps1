@@ -14,7 +14,6 @@ and the run continues, so an interrupted folder send resumes with a second call
 Skipped, Total, Seconds and Problems list; every problem is also written as a
 warning, so `$?` is false only on a total failure to connect.
 
-.DESCRIPTION
 A size mismatch on a SELF file (eboot.bin, .prx) is ftpsrv reporting the
 decrypted size, not a failed upload: confirm with Receive-PS5Item
 -DisableSelfDecryption and a hash comparison.
