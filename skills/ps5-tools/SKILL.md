@@ -90,6 +90,14 @@ works for an image kept anywhere else:
 Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 ```
 
+## Copy a disc
+
+No command here reads a disc. The console app Disc Dumper for PS5
+(https://github.com/Spolaryzowany/Disc-Dumper-PS5, a folder-format title) copies any
+disc the drive accepts to an ISO, a ZIP or plain files in `/data/disc dumps` or on
+USB. It does not decrypt, and its author has not tested Blu-ray. Someone starts it on
+the console; fetch the result with `Receive-PS5Item`, then `Dismount-PS5Disc`.
+
 ## Copy save data off the console
 
 A save is a PFS-encrypted `sdimg_*` image: a plain FTP copy is ciphertext that no
