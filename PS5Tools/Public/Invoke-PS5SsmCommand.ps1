@@ -10,6 +10,7 @@ while its payload is up. EJECT blocks ~43 s on the console before answering
 relaunch its payload to get it back. REBOOT, SHUTDOWN, RESTMODE and EJECT
 change the console: confirm with the user first. Rest mode panics the kernel
 while a test-family kstuff is active - full power-off instead.
+To eject a disc without SystemStateManager, use Dismount-PS5Disc.
 
 .EXAMPLE
 Invoke-PS5SsmCommand -Command STATUS

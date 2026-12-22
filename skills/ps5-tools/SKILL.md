@@ -53,7 +53,8 @@ agent can do all of this in the desktop app: `PS5Tools.cmd` in the repo root, or
 | `Send-PS5Gta6Save` | `Send-PS5Gta6Save -Path $saves -WhatIf` writes PC GTA VI saves back into the PS5 save images (backs up the raw images, verifies by read-back); `-Slot SARC0015,SARC0003` limits it |
 | `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/ftpsrv')` (pldmgr 0.6: slots, `!<ms>` is a pause; bare file names still resolve); add `-WaitMinutes 30` to flash through a crash-loop window |
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid (objects: Id, Name, MemoryMB; `-All` adds system processes), kill a wedged payload or a port clash. Several payloads run as `payload.elf` |
-| `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command EJECT` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
+| `Dismount-PS5Disc` | `Dismount-PS5Disc -WhatIf` then `Dismount-PS5Disc`: the way to eject the disc (needs no SystemStateManager; refuses while a title runs, `-Force` overrides) |
+| `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command STATUS` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
 | `Watch-PS5Boot` | verdict object for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | settle the chain, inject a payload late, measure the crash window |
 | `Watch-PS5Install` | PKG Manager install to COMPLETED / FAILED / STALLED |

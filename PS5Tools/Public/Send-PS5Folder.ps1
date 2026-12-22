@@ -43,7 +43,7 @@ Send-PS5Folder -LocalRoot C:\dump\app0 -RemoteRoot /data/app0 -VerifyOnly
 
     $toRemotePath = {
         param($fullName)
-        return ($remoteRootTrimmed + '/' + $fullName.Substring($localRootFull.Length).TrimStart('\').Replace('\', '/'))
+        return ($remoteRootTrimmed + '/' + $fullName.Substring($localRootFull.Length).TrimStart('\', '/').Replace('\', '/'))
     }
 
     $files = @(Get-ChildItem -LiteralPath $localRootFull -Recurse -File)

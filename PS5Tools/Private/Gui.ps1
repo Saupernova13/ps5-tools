@@ -805,7 +805,7 @@ function Initialize-PS5GuiHandlers {
     $actions.PowerRebootButton = { if (Confirm-PS5Gui 'Reboot the PS5?') { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Invoke-PS5SsmCommand'; Parameters = @{ Command = 'REBOOT' } })) } }
     $actions.PowerShutdownButton = { if (Confirm-PS5Gui 'Shut down the PS5?') { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Invoke-PS5SsmCommand'; Parameters = @{ Command = 'SHUTDOWN' } })) } }
     $actions.PowerRestButton = { if (Confirm-PS5Gui 'Put the PS5 in rest mode?') { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Invoke-PS5SsmCommand'; Parameters = @{ Command = 'RESTMODE' } })) } }
-    $actions.PowerEjectButton = { if (Confirm-PS5Gui 'Eject the disc?') { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Invoke-PS5SsmCommand'; Parameters = @{ Command = 'EJECT' } })) } }
+    $actions.PowerEjectButton = { if (Confirm-PS5Gui 'Eject the disc?') { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Dismount-PS5Disc'; Parameters = @{} })) } }
 
     # ---- Advanced
     $actions.AdvBootButton = { [void](Start-PS5GuiJob -Steps @(@{ Command = 'Watch-PS5Boot'; Parameters = @{} })) }
