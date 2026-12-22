@@ -44,7 +44,7 @@ agent can do all of this in the desktop app: `PS5Tools.cmd` in the repo root, or
 | `Send-PS5Folder` | `Send-PS5Folder -LocalRoot C:\dump\app0 -RemoteRoot /data/_install/PPSA00000` (skips unchanged; `-VerifyOnly`; Write-Progress with files, bytes and time left; returns an object with a Problems list; resumes when re-run) |
 | `New-PS5Directory` / `Remove-PS5Item` / `Move-PS5Item` | `New-PS5Directory -Remote /data/ps5-lsfg`; `Move-PS5Item -Remote /data/_install/PPSA00000 -To /data/homebrew/PPSA00000` |
 | `Remove-PS5Folder` | `Remove-PS5Folder -Remote /user/app/PPSA00000` (recursive: files first, then directories deepest first; `-WhatIf` never connects; returns Files/Directories/Problems) |
-| `Get-PS5Log` | `Get-PS5Log -Log shadowmount -Pattern 'Installing|REG' -Tail 20`; `-Live` streams klogsrv; `-List` shows the catalogue |
+| `Get-PS5Log` | `Get-PS5Log -Log shadowmount -Pattern 'Installing|REG' -Tail 20`; `-List` shows the catalogue; `Get-PS5Log -Live -Seconds 60 -Pattern 'BGFT\|PlayGoCore'` streams the kernel log from klogsrv, the only way to read it (start it before the fault, one client at a time) |
 | `Send-PS5Elf` | `Send-PS5Elf -File .\payloads\lpz_framegen.elf` (raw bytes to elfldr :9021) |
 | `Invoke-PS5Payload` | `Invoke-PS5Payload -Name vi-patch.elf` (payload already on the console, via pldmgr; a file name, a slot such as `local/vi-patch`, or a path; throws unless pldmgr answers `OK`) |
 | `Get-PS5Payload` | `Get-PS5Payload \| Format-Table Name, Slot` (installed payloads; Name is what Invoke-PS5Payload takes, Slot is what pldmgr 0.6 writes in the autoload list) |

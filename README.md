@@ -89,7 +89,7 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Remove-PS5Item` | DELE a file, or RMD with `-Directory` (empty directories only) |
 | `Remove-PS5Folder` | Recursive delete of a directory tree: files first, then directories deepest first; returns Files/Directories/Problems; `-WhatIf` never connects |
 | `Move-PS5Item` | RNFR/RNTO for files and directories - the atomic install step |
-| `Get-PS5Log` | Catalogued log read with `-Pattern`/`-Context`/`-Tail`/`-SaveTo`; `-List`; `-Live` streams klogsrv :3232 |
+| `Get-PS5Log` | Catalogued log read with `-Pattern`/`-Context`/`-Tail`/`-SaveTo`; `-List`; `-Live` streams the kernel log from klogsrv :3232 (no file copy exists) |
 | `Send-PS5Elf` | Validate the ELF magic and stream raw bytes to elfldr :9021 |
 | `Invoke-PS5Payload` | Load a payload already on the console: file name, pldmgr 0.6 slot (`local/vi-patch`) or path; POST, throws unless pldmgr answers `OK` |
 | `Get-PS5Payload` | Installed payloads from pldmgr (Name, DisplayName, Version, Description, Path, Slot) |

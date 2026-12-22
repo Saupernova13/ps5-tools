@@ -5,27 +5,16 @@ Reads a console log (filter, context, tail, save), or streams the live kernel lo
 
 .DESCRIPTION
 Without -Live, downloads a log over FTP and prints the requested slice. -Log
-picks a name from the catalogue below, or pass any path with -Remote. -Pattern
-filters with a regex (case-insensitive), -Context adds lines around each match
-separated by '--', -Tail keeps the last N lines after filtering, -SaveTo keeps
-the downloaded file. -List shows the catalogue with remote sizes.
+picks a name from the catalogue (-List shows every name, path and remote size),
+or pass any path with -Remote. -Pattern filters with a regex (case-insensitive),
+-Context adds lines around each match separated by '--', -Tail keeps the last N
+lines after filtering, -SaveTo keeps the downloaded file. After a ShadowMount+
+crash, shadowmount-prev holds the run that crashed.
 
-With -Live, streams klogsrv (TCP 3232) instead. klogsrv serves ONE client: if
-another consumer holds it, nothing arrives; the kernel catalogue entry below is
-the dependable copy in that case.
-
-.CATALOGUE
-kernel        /data/PCSX2/disc-tiles/kernel-log.txt   (the PS5SX2 helper's capture - where drive faults show up)
-boot          /data/PCSX2/logs/boot.log
-disc-auto     /data/PCSX2/logs/disc-auto.log
-disctile      /data/PCSX2/disc-tiles/disctile.log
-settings      /data/PCSX2/logs/settings.log
-installer     /data/PCSX2/logs/installer.log
-payload-init  /data/PCSX2/logs/payload-init.log
-shadowmount   /data/shadowmount/debug.log
-shadowmount-prev /data/shadowmount/debug.log.1        (the previous run - what to read after a crash)
-etahen        /data/etaHEN/etaHEN.log
-klogsrv       /data/klogsrv.log
+With -Live, streams the kernel log from klogsrv (TCP 3232) for -Seconds. That is
+the only way to read it: nothing on the console writes it to a file, so start
+the stream before the fault. klogsrv serves ONE client: if another consumer
+holds it, nothing arrives.
 
 .EXAMPLE
 Get-PS5Log -Log shadowmount -Pattern 'Installing|REG|IMG' -Tail 20
@@ -34,10 +23,10 @@ Get-PS5Log -Log shadowmount -Pattern 'Installing|REG|IMG' -Tail 20
 Get-PS5Log -Remote /data/lpz/config.txt
 
 .EXAMPLE
-Get-PS5Log -Log kernel -Pattern 'cd0.*SCSI sense' -Context 2 -SaveTo .\kernel.log
+Get-PS5Log -Log shadowmount-prev -Pattern 'error' -Context 2 -SaveTo .\shadowmount.log
 
 .EXAMPLE
-Get-PS5Log -Live -Seconds 60 -Pattern 'patch'
+Get-PS5Log -Live -Seconds 60 -Pattern 'BGFT|PlayGoCore'
 #>
     [CmdletBinding()]
     param(
@@ -72,22 +61,22 @@ Get-PS5Log -Live -Seconds 60 -Pattern 'patch'
                 try { $read = $stream.Read($buffer, 0, $buffer.Length) } catch { continue }   # read timeout: keep waiting
                 if ($read -le 0) { Write-Host '[klogsrv closed the connection]'; break }
                 $total += $read
-                $lines = ($pending + [System.Text.Encoding]::UTF8.GetString($buffer, 0, $read)) -split "`n"
-                $pending = $lines[-1]
-                foreach ($line in $lines[0..($lines.Count - 2)]) {
-                    if (-not $Pattern -or $line -match $Pattern) { Write-Output $line.TrimEnd("`r") }
+                $chunk = Split-PS5LogChunk -Text ($pending + [System.Text.Encoding]::UTF8.GetString($buffer, 0, $read))
+                $pending = $chunk.Rest
+                foreach ($line in $chunk.Lines) {
+                    if (-not $Pattern -or $line -match $Pattern) { Write-Output $line }
                 }
             }
             if ($pending -and (-not $Pattern -or $pending -match $Pattern)) { Write-Output $pending }
             if ($total -eq 0) {
-                Write-Output '[0 bytes received. klogsrv may only serve one client; read the file copy instead: -Log kernel]'
+                Write-Output '[0 bytes received: nothing was logged, or another client holds klogsrv, which serves one at a time]'
             }
         } finally { $client.Close() }
         return
     }
 
     if ($Log) {
-        if (-not $catalogue.Contains($Log)) { throw "Unknown -Log '$Log'. Known: $($catalogue.Keys -join ', ')" }
+        if (-not $catalogue.Contains($Log)) { throw "Unknown -Log '$Log'. Known: $($catalogue.Keys -join ', '). For the kernel log use -Live -Seconds 60." }
         $Remote = $catalogue[$Log]
     }
     if (-not $Remote -and -not $List) { throw 'Pass -Log <name>, -Remote <path>, -List or -Live' }

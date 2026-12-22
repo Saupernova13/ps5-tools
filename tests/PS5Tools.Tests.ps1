@@ -201,6 +201,44 @@ Describe 'Log filtering' {
     }
 }
 
+Describe 'Live log' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
+
+    It 'splits a chunk into finished lines and the rest' {
+        InModuleScope PS5Tools {
+            $chunk = Split-PS5LogChunk -Text "one`r`ntwo`nthr"
+            $chunk.Lines | Should -Be @('one', 'two')
+            $chunk.Rest | Should -Be 'thr'
+        }
+    }
+    It 'a chunk without a line end has no finished line' {
+        InModuleScope PS5Tools {
+            $chunk = Split-PS5LogChunk -Text 'par'
+            $chunk.Lines.Count | Should -Be 0
+            $chunk.Rest | Should -Be 'par'
+        }
+    }
+    It '-Log kernel points at -Live without connecting' {
+        InModuleScope PS5Tools {
+            Mock New-PS5FtpSession { throw 'connected' }
+            { Get-PS5Log -Log kernel } | Should -Throw -ExpectedMessage '*-Live*'
+        }
+    }
+}
+
+Describe 'Command help' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
+
+    # One unknown .KEYWORD makes PowerShell drop the whole help block without an error.
+    It 'every command has a synopsis and an example' {
+        $broken = @(Get-Command -Module PS5Tools | Where-Object {
+            $help = Get-Help $_.Name
+            -not $help.examples -or "$($help.Synopsis)".Trim() -like "$($_.Name) *"
+        })
+        $broken.Name | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'ELF validation' {
     BeforeAll {
         $modulePath = Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1'
