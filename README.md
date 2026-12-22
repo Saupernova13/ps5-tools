@@ -17,7 +17,7 @@ setup: it finds the console on your network by itself and remembers it.
 | Payloads | Send an `.elf`; list installed payloads and start one; see and stop running ones; reorder, add to and remove from the autoload list; link to Payload Manager's own page |
 | Logs | Read a console log (filter, last N lines), save it to a file, watch the live kernel log |
 | Saves | List and export save data, and the GTA VI PC save tools |
-| Power | Status, reboot, shut down, rest mode, eject (needs the SystemStateManager payload) |
+| Power | Eject disc (works on its own), status, reboot, shut down, rest mode (these need the SystemStateManager payload) |
 | Advanced | The boot, install, late-load and Glint stream watchers |
 | Settings | The console addresses to try, and *Find on my network* |
 
@@ -98,6 +98,7 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Get-PS5Save` / `Receive-PS5Save` / `Dismount-PS5Save` | List save images, export one title's saves (mount through garlic-savemgr, download decrypted, verify every size), clear a stale mount |
 | `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | Install an exported GTA VI save set into a PC runner (ASAV v1 to v2, slot headers built as the game writes them; `-WhatIf` first), and list slots the load menu would hide |
 | `Send-PS5Gta6Save` | The reverse: write PC GTA VI saves (v2 to v1) back into the PS5 save images through garlic-savemgr; backs up the raw images first, verifies by read-back; `-WhatIf` first, game closed on the PS5 |
+| `Dismount-PS5Disc` | Eject the disc in software by sending a bundled payload; refuses while a title runs (`-Force` overrides); `-WhatIf` first |
 | `Invoke-PS5SsmCommand` | STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT on :9112 |
 | `Watch-PS5Boot` | Verdict watcher for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | Wait for the chain to settle, inject a payload, measure the crash window |
@@ -116,6 +117,7 @@ PS5Tools/
 ├── PS5Tools.psm1    loader: Private first, then Public; exports only Public
 ├── Public/          one command per file, named after the function inside
 ├── Gui/             MainWindow.xaml: the desktop app layout
+├── Payloads/        our own payloads, each with its source (disc-eject/)
 └── Private/         the engine room
     ├── Config.ps1       the shared settings file (%APPDATA%\PS5Tools\config.json)
     ├── Hosts.ps1        candidate addresses, probing resolution, first-run discovery
@@ -125,6 +127,7 @@ PS5Tools/
     ├── Pldmgr.ps1       pldmgr :8084 client (autoload, loadpayload, processes)
     ├── ConsoleHttp.ps1  curl-backed HTTP to console services (proxy-proof)
     ├── Elfldr.ps1       ELF magic validation + the :9021 send
+    ├── DiscEject.ps1    parser for the disc-eject payload's result line
     ├── LogText.ps1      pure log filtering (pattern/context/tail), the log catalogue
     └── Gui.ps1          desktop app: background runner, handlers, pure helpers
 PS5Tools.cmd         double-click launcher for the desktop app
@@ -139,6 +142,19 @@ test. Approved verbs, `PS5` noun prefix, `-ComputerName` for the console address
 The save-data commands are `Private/SaveManager.ps1` (garlic-savemgr :8082
 client: records, mount, download) plus `Get-PS5Save`, `Receive-PS5Save` and
 `Dismount-PS5Save` in `Public/`.
+
+## Disc eject
+
+`Dismount-PS5Disc` ejects the disc for a console whose eject button is broken. It
+sends the bundled payload to elfldr and reads the result the payload writes to
+`/data/disc-eject.txt` (the last result stays there). It refuses while a title is
+running, since a crashing payload would take the title down; `-Force` overrides.
+
+The payload is a separate GPL-3.0-or-later program. Its source sits beside the
+binary in `PS5Tools/Payloads/disc-eject/`; build it with `make` using the
+ps5-payload-dev SDK v0.45. It derives from BD-EJ
+(https://github.com/SeregonWar/BD-EJ). An errno 5 result means a drive fault
+that no software eject fixes.
 
 ## Save data export
 
