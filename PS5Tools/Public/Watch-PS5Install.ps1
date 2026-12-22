@@ -24,7 +24,6 @@ $verdict = Watch-PS5Install -SampleSeconds 60 -MaxSamples 240
     )
 
     $targets = @(Get-PS5HostCandidates $ComputerName)
-    if ($targets.Count -eq 0) { throw 'No -ComputerName, no PS5_HOST and no PS5_HOST_FALLBACK set' }
 
     $target = ''
     $last = -1
@@ -33,9 +32,7 @@ $verdict = Watch-PS5Install -SampleSeconds 60 -MaxSamples 240
         Start-Sleep -Seconds $SampleSeconds
 
         if (-not $target) {
-            foreach ($candidate in $targets) {
-                if (Test-PS5Port -ComputerName $candidate -Port $Port -TimeoutMs 2500) { $target = $candidate; break }
-            }
+            $target = Find-PS5AnsweringHost -Targets $targets -Port $Port -TimeoutMs 2500
             if (-not $target) {
                 Write-Warning "console not reachable on $($targets -join ', ')"
                 continue

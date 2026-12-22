@@ -28,39 +28,22 @@ $verdict = Watch-PS5Boot -StableSeconds 150 -TimeoutMinutes 25
     # An explicit -ComputerName is used as given; otherwise every known address is
     # probed, so the boot is caught whether the console is on the LAN or over tailscale.
     $targets = @(Get-PS5HostCandidates $ComputerName)
-    if ($targets.Count -eq 0) { throw 'No -ComputerName, no PS5_HOST and no PS5_HOST_FALLBACK set' }
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 
-    function Test-PldmgrUp {
-        foreach ($target in $targets) {
-            $client = New-Object System.Net.Sockets.TcpClient
-            try {
-                $async = $client.BeginConnect($target, 8084, $null, $null)
-                if ($async.AsyncWaitHandle.WaitOne(300) -and $client.Connected) { return $true }
-            } catch { } finally { $client.Close() }
-        }
-        return $false
-    }
-
     Write-Host 'phase 0: waiting for current session to power off (pldmgr to go down)...'
-    while ((Get-Date) -lt $deadline) {
-        if (-not (Test-PldmgrUp)) { break }
-        Start-Sleep -Milliseconds 500
-    }
-    if ((Get-Date) -ge $deadline) {
+    if (-not (Wait-PS5PortGone -Targets $targets -Port 8084 -Deadline $deadline)) {
         return [pscustomobject]@{ Verdict = 'TIMEOUT'; Phase = 0; Detail = 'console never powered off' }
     }
     Write-Host "$(Get-Date -Format 'HH:mm:ss') current session is down. Waiting for the new boot (pldmgr)..."
 
     # Small settle delay so a mid-shutdown flap does not read as the new boot.
-    $flapGuard = (Get-Date).AddSeconds(10)
-    while ((Get-Date) -lt $flapGuard) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Seconds 10
 
     $sawBoot = $false
     $bootAt = $null
     $downStreak = 0
     while ((Get-Date) -lt $deadline) {
-        $up = Test-PldmgrUp
+        $up = Find-PS5AnsweringHost -Targets $targets -Port 8084
         if ($up -and -not $sawBoot) {
             $sawBoot = $true
             $bootAt = Get-Date

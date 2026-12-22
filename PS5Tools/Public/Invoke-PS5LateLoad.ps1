@@ -15,7 +15,7 @@ answered. Returns a verdict object: Verdict ('STABLE', 'TIMEOUT', 'CHAIN-DOWN',
 'CRASHED'), Target, Payload.
 
 .EXAMPLE
-Invoke-PS5LateLoad -Payload kstuff-1.15-12.60-dr-stable-mod-by-mrk.elf -SettleSeconds 60 -MeasureSeconds 150
+Invoke-PS5LateLoad -Payload local/kstuff -SettleSeconds 60 -MeasureSeconds 150
 #>
     [CmdletBinding()]
     param(
@@ -27,35 +27,17 @@ Invoke-PS5LateLoad -Payload kstuff-1.15-12.60-dr-stable-mod-by-mrk.elf -SettleSe
     )
 
     $targets = @(Get-PS5HostCandidates $ComputerName)
-    if ($targets.Count -eq 0) { throw 'No -ComputerName, no PS5_HOST and no PS5_HOST_FALLBACK set' }
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-    $hit = $null
-
-    function Test-ChainPort([int]$port) {
-        foreach ($target in $targets) {
-            $client = New-Object System.Net.Sockets.TcpClient
-            try {
-                $async = $client.BeginConnect($target, $port, $null, $null)
-                if ($async.AsyncWaitHandle.WaitOne(300) -and $client.Connected) { $script:Hit = $target; return $true }
-            } catch { } finally { $client.Close() }
-        }
-        return $false
-    }
 
     Write-Host 'waiting for the chain (ftpsrv :2121)...'
-    $chainUpAt = $null
-    while ((Get-Date) -lt $deadline) {
-        if (Test-ChainPort 2121) { $chainUpAt = Get-Date; break }
-        Start-Sleep -Milliseconds 250
-    }
-    if (-not $chainUpAt) {
+    $target = Wait-PS5Port -Targets $targets -Port 2121 -Deadline $deadline
+    if (-not $target) {
         return [pscustomobject]@{ Verdict = 'TIMEOUT'; Target = ''; Payload = $Payload; Detail = 'chain never came up' }
     }
-    $target = $script:Hit
     Write-Host "$(Get-Date -Format 'HH:mm:ss') ftpsrv up on $target - holding $SettleSeconds s for the chain to settle..."
 
-    while ((Get-Date) -lt $chainUpAt.AddSeconds($SettleSeconds)) { Start-Sleep -Seconds 5 }
-    if (-not (Test-ChainPort 2121) -or -not (Test-ChainPort 8084)) {
+    Start-Sleep -Seconds $SettleSeconds
+    if (-not (Test-PS5Port $target 2121) -or -not (Test-PS5Port $target 8084)) {
         return [pscustomobject]@{ Verdict = 'CHAIN-DOWN'; Target = $target; Payload = $Payload; Detail = 'chain went down during settle' }
     }
     Write-Host "$(Get-Date -Format 'HH:mm:ss') chain settled - INJECTING $Payload via pldmgr on $target"
@@ -71,7 +53,7 @@ Invoke-PS5LateLoad -Payload kstuff-1.15-12.60-dr-stable-mod-by-mrk.elf -SettleSe
     $downStreak = 0
     while (((Get-Date) - $injectAt).TotalSeconds -lt $MeasureSeconds) {
         Start-Sleep -Seconds 5
-        if (Test-ChainPort 8084) {
+        if (Find-PS5AnsweringHost -Targets $targets -Port 8084) {
             $downStreak = 0
         } else {
             $downStreak += 5
@@ -81,7 +63,7 @@ Invoke-PS5LateLoad -Payload kstuff-1.15-12.60-dr-stable-mod-by-mrk.elf -SettleSe
             }
         }
     }
-    if (Test-ChainPort 8084) {
+    if (Find-PS5AnsweringHost -Targets $targets -Port 8084) {
         Write-Host "$(Get-Date -Format 'HH:mm:ss') STABLE - payload injected into settled chain, survived $MeasureSeconds s."
         return [pscustomobject]@{ Verdict = 'STABLE'; Target = $target; Payload = $Payload }
     }

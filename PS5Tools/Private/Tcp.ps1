@@ -39,6 +39,22 @@ function Test-PS5Port {
     return $false
 }
 
+# The first target that answers on the port, or $null. A console can be known by
+# more than one address (LAN, tailscale), so callers pass them all.
+function Find-PS5AnsweringHost {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string[]]$Targets,
+        [Parameter(Mandatory = $true)][int]$Port,
+        [int]$TimeoutMs = 300
+    )
+
+    foreach ($target in $Targets) {
+        if (Test-PS5Port $target $Port $TimeoutMs) { return $target }
+    }
+    return $null
+}
+
 # Polls every target until one answers on the port, and returns that target.
 # Returns $null when the deadline passes first. The shared probe loop behind the
 # watcher commands: a console is caught wherever it answers (LAN or tailscale).
@@ -53,9 +69,8 @@ function Wait-PS5Port {
     )
 
     while ((Get-Date) -lt $Deadline) {
-        foreach ($target in $Targets) {
-            if (Test-PS5Port $target $Port $ProbeMs) { return $target }
-        }
+        $target = Find-PS5AnsweringHost -Targets $Targets -Port $Port -TimeoutMs $ProbeMs
+        if ($target) { return $target }
         Start-Sleep -Milliseconds $PollMs
     }
     return $null
@@ -73,11 +88,7 @@ function Wait-PS5PortGone {
     )
 
     while ((Get-Date) -lt $Deadline) {
-        $anyUp = $false
-        foreach ($target in $Targets) {
-            if (Test-PS5Port $target $Port 300) { $anyUp = $true; break }
-        }
-        if (-not $anyUp) { return $true }
+        if (-not (Find-PS5AnsweringHost -Targets $Targets -Port $Port)) { return $true }
         Start-Sleep -Milliseconds $PollMs
     }
     return $false
