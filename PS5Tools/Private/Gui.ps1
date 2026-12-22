@@ -403,6 +403,14 @@ function Test-PS5ProtectedProcess {
     return @('pldmgr.elf', 'elfldr.elf') -contains $Name
 }
 
+# What the autoload list calls a payload: its slot (local/kstuff) since pldmgr 0.6, its file name before.
+function Get-PS5AutoloadEntry {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][object]$Payload)
+    if ($Payload.Slot) { return $Payload.Slot }
+    return $Payload.Name
+}
+
 # Checks an autoload list before it is saved. Returns @{ Message; Blocking }
 # items: blocking ones stop the save, the rest are shown as warnings.
 function Test-PS5AutoloadList {
@@ -412,7 +420,8 @@ function Test-PS5AutoloadList {
         [AllowEmptyCollection()][string[]]$Installed = @()
     )
 
-    $list = @($AutoloadList | Where-Object { $_ })
+    # "!3000" is pldmgr's pause: it may repeat and is no payload
+    $list = @($AutoloadList | Where-Object { $_ -and $_ -notmatch '^!\d+$' })
     if ($list.Count -eq 0) {
         return [pscustomobject]@{ Message = 'The autoload list is empty; add at least one payload.'; Blocking = $true }
     }
@@ -701,10 +710,11 @@ function Initialize-PS5GuiHandlers {
         $g = $script:PS5Gui
         $item = $g.InstalledList.SelectedItem
         if (-not $item) { Add-PS5GuiOutput 'Select an installed payload first.'; return }
-        if ($g.AutoloadItems.Contains($item.Name)) { Add-PS5GuiOutput "$($item.Name) is already in the autoload list."; return }
-        $g.AutoloadItems.Add($item.Name)
+        $entry = Get-PS5AutoloadEntry $item
+        if ($g.AutoloadItems.Contains($entry)) { Add-PS5GuiOutput "$entry is already in the autoload list."; return }
+        $g.AutoloadItems.Add($entry)
         $g.AutoloadList.SelectedIndex = $g.AutoloadItems.Count - 1
-        Add-PS5GuiOutput "Added $($item.Name) to the end of the list. Press Save to PS5 to keep it."
+        Add-PS5GuiOutput "Added $entry to the end of the list. Press Save to PS5 to keep it."
     }
     $actions.AutoloadUpButton = { Move-PS5GuiAutoloadItem -1 }
     $actions.AutoloadDownButton = { Move-PS5GuiAutoloadItem 1 }
@@ -719,7 +729,7 @@ function Initialize-PS5GuiHandlers {
     $actions.AutoloadSaveButton = {
         $g = $script:PS5Gui
         $lines = @($g.AutoloadItems)
-        $installed = @($g.InstalledList.ItemsSource | ForEach-Object Name)
+        $installed = @($g.InstalledList.ItemsSource | ForEach-Object { $_.Slot; $_.Name })
         $problems = @(Test-PS5AutoloadList -AutoloadList $lines -Installed $installed)
         $blocking = @($problems | Where-Object Blocking)
         if ($blocking.Count -gt 0) { foreach ($p in $blocking) { Add-PS5GuiOutput $p.Message }; return }
