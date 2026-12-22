@@ -291,6 +291,7 @@ Describe 'pldmgr payload and process lists' {
             $items[1].Name | Should -Be 'x.elf'
             $items[1].DisplayName | Should -Be 'x.elf'
             $items[1].Version | Should -Be ''
+            $items[0].Slot | Should -Be ''
         }
     }
     It 'gives nothing for an empty reply' {
@@ -330,7 +331,8 @@ Describe 'Folder upload progress' {
             $p = Get-PS5TransferProgress -FilesDone 500 -FilesTotal 1000 -BytesDone 500KB -BytesTotal 1000KB
             $p.Percent | Should -Be 50
             $p.SecondsRemaining | Should -Be -1
-            $p.Status | Should -Be '500 of 1,000 files, 500.0 KB of 1,000.0 KB'
+            # sizes and counts use the PC's own number format
+            $p.Status | Should -Be ('{0:N0} of {1:N0} files, {2:N1} KB of {3:N1} KB' -f 500, 1000, 500.0, 1000.0)
         }
     }
     It 'estimates time from the files this run sent, not the skipped ones' {
@@ -385,5 +387,100 @@ Describe 'Folder upload progress' {
             $global:PS5TestFtp.Sizes | Should -Be 0
             $global:PS5TestFtp.Lists | Should -Be 4   # two folders, listed once to skip and once to check
         } finally { Remove-Variable -Scope Global -Name PS5TestFtp -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'pldmgr 0.6 requests' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force }
+
+    It 'loads a payload with POST and returns OK' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'OK' }
+            Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'garlic-savemgr.elf' | Should -Be 'OK'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/loadpayload:garlic-savemgr.elf' }
+        }
+    }
+    It 'throws when pldmgr answers anything but OK' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { 'Invalid payload name' }
+            { Invoke-PS5LoadPayloadByName -ComputerName 'console' -PayloadName 'nope.elf' } |
+                Should -Throw -ExpectedMessage '*refused loadpayload:nope.elf: Invalid payload name*'
+        }
+    }
+    It 'kills a process with POST' {
+        InModuleScope PS5Tools {
+            Mock Invoke-PS5ConsoleHttp { '{"ok":true,"message":"Killed"}' }
+            Stop-PS5ProcessById -ComputerName 'console' -Id 77 | Should -Match 'Killed'
+            Should -Invoke Invoke-PS5ConsoleHttp -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/process_kill?pid=77' }
+        }
+    }
+    It 'parses the 0.6 items shape with slots' {
+        InModuleScope PS5Tools {
+            $json = '{"self":{},"items":[{"slot":"local/kstuff","path":"/data/pldmgr/payloads/local/kstuff/kstuff.elf","kind":"local","filename":"kstuff.elf"}],"usb":["/mnt/usb0/x.elf"],"payloads":["/data/pldmgr/payloads/local/kstuff/kstuff.elf"]}'
+            $items = @(ConvertFrom-PS5PayloadList -Json $json)
+            $items.Count | Should -Be 2
+            $items[0].Slot | Should -Be 'local/kstuff'
+            $items[0].Name | Should -Be 'kstuff.elf'
+            $items[0].Path | Should -Be '/data/pldmgr/payloads/local/kstuff/kstuff.elf'
+            $items[1].Slot | Should -Be '/mnt/usb0/x.elf'
+        }
+    }
+}
+
+Describe 'Send-PS5Item resume' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot '..\PS5Tools\PS5Tools.psd1') -Force
+        $global:PS5TestLocal = Join-Path $TestDrive 'item.bin'
+        [IO.File]::WriteAllBytes($global:PS5TestLocal, (New-Object byte[] 10))
+        Mock -ModuleName PS5Tools New-PS5FtpSession {
+            $s = [pscustomobject]@{ LastCode = 0 }
+            $s | Add-Member ScriptMethod Close { }
+            $s | Add-Member ScriptMethod GetSize { param($p) [long]$global:PS5TestItem.Remote }
+            $s | Add-Member ScriptMethod SendFile {
+                param($l, $r, $offset, $progress)
+                $global:PS5TestItem.Calls.Add(@($offset, $progress)) | Out-Null
+                $global:PS5TestItem.Remote = if ($global:PS5TestItem.PSObject.Properties['After']) { $global:PS5TestItem.After } else { 10 }
+                [long]10
+            }
+            $s
+        }
+    }
+    AfterAll { Remove-Variable -Scope Global -Name PS5TestItem, PS5TestLocal -ErrorAction SilentlyContinue }
+    BeforeEach { $ProgressPreference = 'SilentlyContinue' }
+
+    It 'starts at zero (STOR) when the remote file is missing' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike 'UPLOAD OK /r/x.bin (10 bytes)'
+        $global:PS5TestItem.Calls.Count | Should -Be 1
+        $global:PS5TestItem.Calls[0][0] | Should -Be 0
+    }
+    It 'appends only the remaining bytes when the remote file is partial' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 4; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike 'UPLOAD OK*'
+        $global:PS5TestItem.Calls[0][0] | Should -Be 4
+    }
+    It 'sends nothing when the remote file is already complete' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 10; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume | Should -BeLike '*already complete*'
+        $global:PS5TestItem.Calls.Count | Should -Be 0
+    }
+    It 'throws and sends nothing when the remote file is larger than the local one' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 99; Calls = (New-Object System.Collections.ArrayList) }
+        { Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x -Resume } | Should -Throw -ExpectedMessage '*larger than the local*'
+        $global:PS5TestItem.Calls.Count | Should -Be 0
+    }
+    It 'throws when the console ends up with fewer bytes than were sent' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; After = 6; Calls = (New-Object System.Collections.ArrayList) }
+        { Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x } | Should -Throw -ExpectedMessage '*ended with 6 bytes*'
+    }
+    It 'only warns when the console reports more bytes (a SELF file''s decrypted size)' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = -1; After = 99; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/eboot.bin -ComputerName x -WarningVariable w -WarningAction SilentlyContinue | Should -BeLike 'UPLOAD OK*'
+        "$w" | Should -BeLike '*SELF file?*'
+    }
+    It 'without -Resume always starts at zero' {
+        $global:PS5TestItem = [pscustomobject]@{ Remote = 4; Calls = (New-Object System.Collections.ArrayList) }
+        Send-PS5Item -Local $global:PS5TestLocal -Remote /r/x.bin -ComputerName x | Should -BeLike 'UPLOAD OK*'
+        $global:PS5TestItem.Calls[0][0] | Should -Be 0
     }
 }

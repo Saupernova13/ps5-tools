@@ -68,21 +68,46 @@ class PS5FtpSession {
     }
 
     [long] SendFile([string]$localPath, [string]$remotePath) {
+        return $this.SendFile($localPath, $remotePath, 0, $false)
+    }
+
+    # $offset > 0 appends from that byte of the local file (APPE) to resume a
+    # dropped upload; $progress shows one Write-Progress bar (off for folder
+    # uploads, which have their own). Returns the bytes on the remote side after.
+    [long] SendFile([string]$localPath, [string]$remotePath, [long]$offset, [bool]$progress) {
         # open the local file first so a bad path never creates an empty remote file
         $stream = [System.IO.File]::OpenRead($localPath)
         try {
-            return [long]$this.InvokeTransfer("STOR $remotePath", {
-                param($data, $fileStream)
+            if ($offset -gt 0) { [void]$stream.Seek($offset, [System.IO.SeekOrigin]::Begin) }
+            $verb = if ($offset -gt 0) { 'APPE' } else { 'STOR' }
+            $state = @{
+                Stream = $stream; Offset = $offset; Length = $stream.Length; Remote = $remotePath
+                Progress = $progress; Clock = [System.Diagnostics.Stopwatch]::StartNew(); LastShown = -1.0
+            }
+            $sent = [long]$this.InvokeTransfer("$verb $remotePath", {
+                param($data, $s)
                 $dataStream = $data.GetStream()
                 $buffer = New-Object byte[] 1048576
                 [long]$total = 0
-                while (($read = $fileStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                while (($read = $s.Stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
                     $dataStream.Write($buffer, 0, $read)
                     $total += $read
+                    $elapsed = $s.Clock.Elapsed.TotalSeconds
+                    if ($s.Progress -and ($elapsed - $s.LastShown) -ge 1.0) {
+                        $s.LastShown = $elapsed
+                        $rate = $total / [math]::Max($elapsed, 0.001)
+                        $done = $s.Offset + $total
+                        $left = [int](($s.Length - $done) / [math]::Max($rate, 1))
+                        Write-Progress -Activity "Uploading $($s.Remote)" `
+                            -Status ('{0} of {1}, {2:N2} MB/s' -f (Format-PS5Size $done), (Format-PS5Size $s.Length), ($rate / 1MB)) `
+                            -PercentComplete ([int][math]::Min(100, 100 * $done / [math]::Max($s.Length, 1))) -SecondsRemaining $left
+                    }
                 }
                 $dataStream.Flush()
                 return $total
-            }, $stream)
+            }, $state)
+            if ($progress) { Write-Progress -Activity "Uploading $remotePath" -Completed }
+            return $offset + $sent
         } finally { $stream.Close() }
     }
 

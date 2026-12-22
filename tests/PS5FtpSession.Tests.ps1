@@ -65,6 +65,7 @@ Describe 'FTP session against the fake ftpsrv' {
                                 continue
                             }
                             if ($line -match '^SIZE /data/missing') { $writer.WriteLine('213 18446744073709551615'); continue }
+                            if ($line -match '^SIZE /data/partial') { $writer.WriteLine('213 4'); continue }
                             if ($line -match '^SIZE ') { $writer.WriteLine('213 4194304'); continue }
                             if ($line -eq 'CWD /data') { $writer.WriteLine('250 cwd ok'); continue }
                             if ($line -match '^CWD ') { $writer.WriteLine('550 no such directory'); continue }
@@ -72,7 +73,9 @@ Describe 'FTP session against the fake ftpsrv' {
                             if ($line -match '^MKD ') { $writer.WriteLine('257 created'); continue }
                             if ($line -match '^RNFR ') { $writer.WriteLine('350 ready for destination'); continue }
                             if ($line -match '^RNTO ') { $writer.WriteLine('250 renamed'); continue }
-                            if ($line -match '^STOR ') {
+                            if ($line -match '^(STOR|APPE) ') {
+                                # which verb arrived, for the resume tests
+                                Set-Content -LiteralPath "$UploadCapturePath.cmd" -Value $line
                                 $writer.WriteLine('150 opening BINARY connection')
                                 $data = $dataListener.AcceptTcpClient()
                                 try {
@@ -230,6 +233,20 @@ Describe 'FTP session against the fake ftpsrv' {
                 $total | Should -Be $expected.Length
                 [System.Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($global:UploadCapturePath)) |
                     Should -Be 'payload bytes here'
+            } finally { $session.Close() }
+        }
+    }
+
+    It 'resumes with APPE from the offset, sends only the rest and shows progress' {
+        InModuleScope PS5Tools {
+            [IO.File]::WriteAllBytes($global:UploadSourcePath, [System.Text.Encoding]::ASCII.GetBytes('0123456789'))
+            $session = New-PS5FtpSession -ComputerName 127.0.0.1 -Port $global:ControlPort
+            try {
+                $ProgressPreference = 'SilentlyContinue'
+                $total = $session.SendFile($global:UploadSourcePath, '/data/partial.bin', 4, $true)
+                $total | Should -Be 10
+                (Get-Content -LiteralPath "$($global:UploadCapturePath).cmd") | Should -Be 'APPE /data/partial.bin'
+                [System.Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($global:UploadCapturePath)) | Should -Be '456789'
             } finally { $session.Close() }
         }
     }

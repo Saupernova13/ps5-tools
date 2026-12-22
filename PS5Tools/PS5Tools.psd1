@@ -1,6 +1,6 @@
 @{
     RootModule        = 'PS5Tools.psm1'
-    ModuleVersion     = '1.5.0'
+    ModuleVersion     = '1.6.0'
     GUID              = 'a4d2f7c1-9e83-4b6a-bf5d-2c7e91d40843'
     Author            = 'RaaViVi'
     CompanyName       = 'Unknown'
