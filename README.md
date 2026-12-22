@@ -330,6 +330,7 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 |---|---|---|
 | Watch, record or screenshot the console screen | [Glint](https://github.com/MiladRTX/Glint) | Payload serves H.264 + audio on :7231; `Glint.exe` or a browser views it. 60 Hz only; per-boot on our 12.40 - a real stream death wedges the encoder until a console restart |
 | Let an agent see the screen and press buttons | [ps5-agent-remote](https://github.com/Jeff-Kazzee/ps5-agent-remote) | Sony Remote Play, no payload. MCP server on 127.0.0.1:8765 |
+| Copy any disc the drive reads (CD, DVD) | [Disc Dumper for PS5](https://github.com/Spolaryzowany/Disc-Dumper-PS5) | Folder-format title. ISO, ZIP or plain files to `/data/disc dumps` or USB; fetch the result with `Receive-PS5Item`. Does not decrypt; Blu-ray untested by its author. Serves :8045 without a password while open |
 | Write your own payloads and home-screen apps | [ps5-homebrew-starter](https://github.com/MiladRTX/ps5-homebrew-starter) | Built in WSL/Linux. Deploy payloads with `Send-PS5Elf`, apps with the folder-format flow above |
 
 ## Dependencies
