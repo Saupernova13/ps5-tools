@@ -37,13 +37,23 @@ function Select-PS5LogLines {
     return $result.ToArray()
 }
 
+# Splits a chunk of a log stream into its finished lines and the unfinished rest,
+# which the caller puts in front of the next chunk.
+function Split-PS5LogChunk {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text)
+
+    $parts = @($Text -split "`r?`n")
+    return [pscustomobject]@{ Lines = [string[]]@($parts | Select-Object -SkipLast 1); Rest = $parts[-1] }
+}
+
 # The named logs Get-PS5Log knows, name -> remote path. The desktop UI fills its list from it.
+# The kernel log is not here: no payload writes it to a file, it only comes live from klogsrv.
 function Get-PS5LogCatalogue {
     [CmdletBinding()]
     param()
 
     [ordered]@{
-        'kernel'           = '/data/PCSX2/disc-tiles/kernel-log.txt'
         'boot'             = '/data/PCSX2/logs/boot.log'
         'disc-auto'        = '/data/PCSX2/logs/disc-auto.log'
         'disctile'         = '/data/PCSX2/disc-tiles/disctile.log'
@@ -53,6 +63,5 @@ function Get-PS5LogCatalogue {
         'shadowmount'      = '/data/shadowmount/debug.log'
         'shadowmount-prev' = '/data/shadowmount/debug.log.1'
         'etahen'           = '/data/etaHEN/etaHEN.log'
-        'klogsrv'          = '/data/klogsrv.log'
     }
 }
