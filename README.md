@@ -199,7 +199,7 @@ The game lists a slot only if its 296-byte header carries the right data hash
 and checksum; a wrong one hides the slot with no error (`Listed = False`). The
 commands write them as the game does and never touch `Player` or
 `SettingsProfileSettings`. The format is documented in
-`%USERPROFILE%\.ecosystem\ps5\saves.md`.
+`%USERPROFILE%\.ecosystem\ps5\gta-6-save-format.md`.
 
 ### GTA VI saves back to the PS5
 
@@ -351,4 +351,4 @@ kernel under the kstuff test builds; it is untried under kstuff NG, so use full
 power-off until it has been tested.
 
 The payload layout, ports, storage map and failure modes are documented in
-`%USERPROFILE%\.ecosystem\ps5\ps5.md` and `shadowmount.md` beside it.
+`%USERPROFILE%\.ecosystem\ps5\index.md` and the pages it lists.

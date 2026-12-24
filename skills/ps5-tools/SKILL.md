@@ -197,4 +197,4 @@ PASV reply, so any other FTP client must ignore that address (curl
 `--ftp-skip-pasv-ip`); the module dials the control host itself.
 
 The payload layout, ports, storage map and failure modes are documented in
-`%USERPROFILE%\.ecosystem\ps5\ps5.md` and `shadowmount.md` beside it.
+`%USERPROFILE%\.ecosystem\ps5\index.md` and the pages it lists.

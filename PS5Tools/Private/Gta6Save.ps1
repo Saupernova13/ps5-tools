@@ -1,5 +1,5 @@
 # GTA VI save conversion: PS5 export -> the PC runners' (CNF-Larp, Victory, darner) save tree.
-# Format notes live in %USERPROFILE%\.ecosystem\ps5\saves.md. The ASAV integrity-tag midstates and
+# Format notes live in %USERPROFILE%\.ecosystem\ps5\gta-6-save-format.md. The ASAV integrity-tag midstates and
 # the ASAV header seed come from gta6_save_tool.py in github.com/Noamb15/gta6-ps5-to-victory;
 # the slot-header hash was read from game_scarlett_master.exe 1.0.2.1.
 #
