@@ -13,7 +13,7 @@ setup: it finds the console on your network by itself and remembers it.
 
 | Tab | Does |
 |---|---|
-| Files | Browse the console, upload files or folders, download files, new folder, rename/move, delete |
+| Files | Browse the console, upload files or folders, download files, new folder, rename/move, delete, unpack a compressed Switch game (`.nsz`) |
 | Payloads | Send an `.elf`; list installed payloads and start one; see and stop running ones; reorder, add to and remove from the autoload list; link to Payload Manager's own page |
 | Logs | Read a console log (filter, last N lines), save it to a file, watch the live kernel log |
 | Saves | List and export save data, and the GTA VI PC save tools |
@@ -99,6 +99,7 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Install-PS5Gta6Save` / `Test-PS5Gta6Save` | Install an exported GTA VI save set into a PC runner (ASAV v1 to v2, slot headers built as the game writes them; `-WhatIf` first), and list slots the load menu would hide |
 | `Send-PS5Gta6Save` | The reverse: write PC GTA VI saves (v2 to v1) back into the PS5 save images through garlic-savemgr; backs up the raw images first, verifies by read-back; `-WhatIf` first, game closed on the PS5 |
 | `Dismount-PS5Disc` | Eject the disc in software by sending a bundled payload; refuses while a title runs (`-Force` overrides); `-WhatIf` first |
+| `Expand-PS5Nsz` | Unpack a compressed Switch game (`.nsz`) into an `.nsp` on the console itself, with a progress bar, and check the checksums; refuses while a title runs (`-Force` overrides); `-WhatIf` first |
 | `Invoke-PS5SsmCommand` | STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT on :9112 |
 | `Watch-PS5Boot` | Verdict watcher for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | Wait for the chain to settle, inject a payload, measure the crash window |
@@ -117,7 +118,7 @@ PS5Tools/
 ├── PS5Tools.psm1    loader: Private first, then Public; exports only Public
 ├── Public/          one command per file, named after the function inside
 ├── Gui/             MainWindow.xaml: the desktop app layout
-├── Payloads/        our own payloads, each with its source (disc-eject/)
+├── Payloads/        our own payloads, each with its source (disc-eject/, nsz-unpack/)
 └── Private/         the engine room
     ├── Config.ps1       the shared settings file (%APPDATA%\PS5Tools\config.json)
     ├── Hosts.ps1        candidate addresses, probing resolution, first-run discovery
@@ -128,6 +129,8 @@ PS5Tools/
     ├── ConsoleHttp.ps1  curl-backed HTTP to console services (proxy-proof)
     ├── Elfldr.ps1       ELF magic validation + the :9021 send
     ├── DiscEject.ps1    parser for the disc-eject payload's result line
+    ├── NszUnpack.ps1    client for the nsz-unpack payload: start a job, parse and follow its status
+    ├── RemoteText.ps1   read and write small text files on the console
     ├── LogText.ps1      pure log filtering (pattern/context/tail), the log catalogue
     └── Gui.ps1          desktop app: background runner, handlers, pure helpers
 PS5Tools.cmd         double-click launcher for the desktop app
@@ -155,6 +158,30 @@ binary in `PS5Tools/Payloads/disc-eject/`; build it with `make` using the
 ps5-payload-dev SDK v0.45. It derives from BD-EJ
 (https://github.com/SeregonWar/BD-EJ). An errno 5 result means a drive fault
 that no software eject fixes.
+
+## Unpacking a Switch game (.nsz)
+
+An `.nsz` is a compressed `.nsp`, and an emulator that only reads `.nsp` cannot use
+it. `Expand-PS5Nsz` unpacks it on the console, so nothing goes to the PC and back:
+
+```powershell
+Expand-PS5Nsz -Remote '/data/games/My Game.nsz' -WhatIf
+Expand-PS5Nsz -Remote '/data/games/My Game.nsz'      # makes /data/games/My Game.nsp
+```
+
+The `.nsz` stays, so the console needs room for both files. While it works the new
+file is called `My Game.nsp.part`; it gets its real name once the checksum of every
+content file inside is right, and it is deleted when one is wrong. A `.part` that a power cut leaves behind is
+replaced by the next run. Stopping the command does not stop the console. One file
+is unpacked at a time.
+
+The command writes `/data/nsz-unpack.job` (an id, the source, the destination), sends
+the bundled payload to elfldr and follows the status line in `/data/nsz-unpack.txt`.
+
+The payload is a separate GPL-3.0-or-later program with its source in
+`PS5Tools/Payloads/nsz-unpack/`. `make` builds it with the ps5-payload-dev SDK v0.45,
+and `make check` runs its tests on Linux without the SDK. Both download zstd 1.5.7
+(BSD, `LICENSE.zstd`), which is built in.
 
 ## Save data export
 
