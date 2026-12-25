@@ -32,13 +32,7 @@ Dismount-PS5Disc
     $target = Resolve-PS5Host -ComputerName $ComputerName -ProbePort 2121
     $resultPath = '/data/disc-eject.txt'
 
-    if (-not $Force) {
-        $raw = Get-PS5ProcessListRaw -ComputerName $target
-        if (-not $raw) { throw "pldmgr did not answer, so running titles cannot be checked. Close any game first, or use -Force." }
-        if (@(ConvertFrom-PS5ProcessList -Json $raw | Where-Object { $_.Name -eq 'eboot.bin' }).Count -gt 0) {
-            throw "A title is running. Close the game or app (PS5SX2 counts as one) first, or use -Force."
-        }
-    }
+    if (-not $Force) { Assert-PS5NoTitleRunning -ComputerName $target }
 
     if (-not $PSCmdlet.ShouldProcess($target, 'Eject the disc')) { return }
 
@@ -58,20 +52,11 @@ Dismount-PS5Disc
     $deadline = (Get-Date).AddSeconds($WaitSec)
     do {
         Start-Sleep -Seconds 1
-        $temp = [System.IO.Path]::GetTempFileName()
         try {
-            $text = Invoke-PS5FtpOperation -ComputerName $target -Operation {
-                param($session)
-                if ($session.GetSize($resultPath) -lt 0) { return '' }
-                $null = $session.ReceiveFile($resultPath, $temp)
-                return (Get-Content -LiteralPath $temp -Raw)
-            }
             # the payload creates then writes the file: an empty or partial line is not final
-            $result = ConvertFrom-PS5DiscEjectResult -Text "$text"
+            $result = ConvertFrom-PS5DiscEjectResult -Text (Read-PS5RemoteText -ComputerName $target -Remote $resultPath)
         } catch {
             $result = $null  # dropped poll or partial line: retry until the deadline
-        } finally {
-            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
         }
     } while (-not $result -and (Get-Date) -lt $deadline)
 
