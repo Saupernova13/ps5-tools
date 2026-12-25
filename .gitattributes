@@ -5,6 +5,8 @@
 *.cmd text eol=crlf
 *.xaml text eol=lf
 *.c text eol=lf
+*.h text eol=lf
 Makefile text eol=lf
 COPYING text eol=lf
+LICENSE.zstd text eol=lf
 *.elf binary
