@@ -150,6 +150,18 @@ function Get-PS5ProcessListRaw {
     return (Invoke-PS5ConsoleHttp -ComputerName $ComputerName -Port 8084 -Method GET -Path '/processes_list' -TimeoutSec 10)
 }
 
+# A payload that crashes takes the running title down with its unsaved progress.
+function Assert-PS5NoTitleRunning {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$ComputerName)
+
+    $raw = Get-PS5ProcessListRaw -ComputerName $ComputerName
+    if (-not $raw) { throw "pldmgr did not answer, so running titles cannot be checked. Close any game first, or use -Force." }
+    if (@(ConvertFrom-PS5ProcessList -Json $raw | Where-Object { $_.Name -eq 'eboot.bin' }).Count -gt 0) {
+        throw "A title is running. Close the game or app (PS5SX2 counts as one) first, or use -Force."
+    }
+}
+
 function Stop-PS5ProcessById {
     [CmdletBinding()]
     param(

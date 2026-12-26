@@ -1,6 +1,6 @@
 ---
 name: ps5-tools
-description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, save-data export through garlic-savemgr, disc eject, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, copy or back up its save data, check its logs, load a payload, manage the boot chain, or power-cycle or eject it.
+description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, save-data export through garlic-savemgr, disc eject, unpacking a compressed Switch game (.nsz) on the console, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, copy or back up its save data, check its logs, load a payload, unpack an .nsz, manage the boot chain, or power-cycle or eject it.
 ---
 
 # ps5-tools
@@ -54,6 +54,7 @@ agent can do all of this in the desktop app: `PS5Tools.cmd` in the repo root, or
 | `Get-PS5Autoload` / `Set-PS5Autoload` | `Set-PS5Autoload -AutoloadList @('local/kstuff','!3000','local/ftpsrv')` (pldmgr 0.6: slots, `!<ms>` is a pause; bare file names still resolve); add `-WaitMinutes 30` to flash through a crash-loop window |
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid (objects: Id, Name, MemoryMB; `-All` adds system processes), kill a wedged payload or a port clash. Several payloads run as `payload.elf` |
 | `Dismount-PS5Disc` | `Dismount-PS5Disc -WhatIf` then `Dismount-PS5Disc`: the way to eject the disc (needs no SystemStateManager; refuses while a title runs, `-Force` overrides) |
+| `Expand-PS5Nsz` | `Expand-PS5Nsz -Remote '/data/games/My Game.nsz' -WhatIf`, then without it: makes the `.nsp` next to it, on the console (`-To` for another path; refuses while a title runs, `-Force` overrides) |
 | `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command STATUS` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
 | `Watch-PS5Boot` | verdict object for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | settle the chain, inject a payload late, measure the crash window |
@@ -89,6 +90,16 @@ works for an image kept anywhere else:
 @('/data/homebrew/PPSA00000.ffpkg') | Set-Content .\manual.lst -Encoding ASCII
 Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 ```
+
+## Unpack a Switch game (.nsz)
+
+`Expand-PS5Nsz` unpacks on the console: never copy an `.nsz` to the PC and back for it.
+It can take half an hour for a big game, and it needs room for both files. It returns an
+object with `Files`, `Verified` (files whose checksum is right) and `Size`, and throws
+when anything is wrong: a damaged file never gets the name `.nsp`. Stopping the command, or losing
+the connection, does not stop the console: read the status with
+`Receive-PS5Item -Remote /data/nsz-unpack.txt -Local .\nsz.txt` (`state=done` is
+finished). The `.nsz` stays; delete it with `Remove-PS5Item` only after a yes.
 
 ## Copy a disc
 
