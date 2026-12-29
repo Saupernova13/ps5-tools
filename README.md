@@ -13,7 +13,7 @@ setup: it finds the console on your network by itself and remembers it.
 
 | Tab | Does |
 |---|---|
-| Files | Browse the console, upload files or folders, download files, new folder, rename/move, delete, unpack a compressed Switch game (`.nsz`) |
+| Files | Browse the console, upload files or folders, download files, new folder, rename/move, delete, unpack a compressed Switch game (`.nsz`), install a `.pkg` |
 | Payloads | Send an `.elf`; list installed payloads and start one; see and stop running ones; reorder, add to and remove from the autoload list; link to Payload Manager's own page |
 | Logs | Read a console log (filter, last N lines), save it to a file, watch the live kernel log |
 | Saves | List and export save data, and the GTA VI PC save tools |
@@ -100,6 +100,7 @@ expires - re-auth `tailscale.elf` at the TV when it does.
 | `Send-PS5Gta6Save` | The reverse: write PC GTA VI saves (v2 to v1) back into the PS5 save images through garlic-savemgr; backs up the raw images first, verifies by read-back; `-WhatIf` first, game closed on the PS5 |
 | `Dismount-PS5Disc` | Eject the disc in software by sending a bundled payload; refuses while a title runs (`-Force` overrides); `-WhatIf` first |
 | `Expand-PS5Nsz` | Unpack a compressed Switch game (`.nsz`) into an `.nsp` on the console itself, with a progress bar, and check the checksums; refuses while a title runs (`-Force` overrides); `-WhatIf` first |
+| `Install-PS5Pkg` | Install `.pkg` files that are on the console (games, then updates, then DLC) and return once they are really installed; loads `pkg-receiver.elf` when needed (`-Force` even while a title runs); `-Reinstall` orders one again; `-WhatIf` first |
 | `Invoke-PS5SsmCommand` | STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT on :9112 |
 | `Watch-PS5Boot` | Verdict watcher for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | Wait for the chain to settle, inject a payload, measure the crash window |
@@ -130,6 +131,7 @@ PS5Tools/
     ├── Elfldr.ps1       ELF magic validation + the :9021 send
     ├── DiscEject.ps1    parser for the disc-eject payload's result line
     ├── NszUnpack.ps1    client for the nsz-unpack payload: start a job, parse and follow its status
+    ├── PkgInstall.ps1   .pkg header parser, install order to pkg-receiver, wait until installed
     ├── RemoteText.ps1   read and write small text files on the console
     ├── LogText.ps1      pure log filtering (pattern/context/tail), the log catalogue
     └── Gui.ps1          desktop app: background runner, handlers, pure helpers
@@ -182,6 +184,25 @@ The payload is a separate GPL-3.0-or-later program with its source in
 `PS5Tools/Payloads/nsz-unpack/`. `make` builds it with the ps5-payload-dev SDK v0.45,
 and `make check` runs its tests on Linux without the SDK. Both download zstd 1.5.7
 (BSD, `LICENSE.zstd`), which is built in.
+
+## Installing a .pkg
+
+`Install-PS5Pkg` installs `.pkg` files that are already on the console and returns
+only when each game, update or DLC is really there:
+
+```powershell
+Install-PS5Pkg -Remote /data/torrents/MyGame.pkg -WhatIf
+Install-PS5Pkg /data/torrents/MyGame.pkg, /data/torrents/MyUpdate.pkg
+```
+
+Every header is read before anything is ordered. A package counts as installed only
+when the installed copy has the same header, so a new version is never taken for the
+old one. The order goes to the
+`pkg-receiver.elf` payload (:12800), which has to be installed in Payload Manager
+and is loaded when it is not running. A path may hold only letters, digits, `. _ -`
+and `/`; rename anything else with `Move-PS5Item`. The console only shows on the TV
+why it rejects a package. The `.pkg` stays, and stopping the command does not stop
+the console.
 
 ## Save data export
 
@@ -366,7 +387,8 @@ Send-PS5Item -Local .\manual.lst -Remote /data/shadowmount/manual.lst
 - Built-in .NET classes for TCP, file and text I/O; `curl.exe` for console HTTP;
   the `NetTCPIP` module (ships with Windows) for `Find-PS5Console`; Pester 5+ for
   the tests. No administrator rights required.
-- Console-side services: ftpsrv :2121, pldmgr :8084, elfldr :9021, optionally
+- Console-side services: ftpsrv :2121, pldmgr :8084, elfldr :9021, pkg-receiver
+  :12800 for `Install-PS5Pkg`, optionally
   klogsrv :3232 and SystemStateManager :9112.
 
 ## Safety

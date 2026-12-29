@@ -1,6 +1,6 @@
 ---
 name: ps5-tools
-description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, save-data export through garlic-savemgr, disc eject, unpacking a compressed Switch game (.nsz) on the console, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, copy or back up its save data, check its logs, load a payload, unpack an .nsz, manage the boot chain, or power-cycle or eject it.
+description: Control a jailbroken PS5 from Windows with the PS5Tools PowerShell module - FTP upload and download, recursive sync, log reading, payload loading, autoload management, save-data export through garlic-savemgr, disc eject, unpacking a compressed Switch game (.nsz) on the console, installing a .pkg that is on it, reboot and shutdown, discovery and boot/install/stream watchers. Use when the user asks to install a game on the PS5, copy files to or from it, copy or back up its save data, check its logs, load a payload, unpack an .nsz, install a .pkg, manage the boot chain, or power-cycle or eject it.
 ---
 
 # ps5-tools
@@ -55,6 +55,7 @@ agent can do all of this in the desktop app: `PS5Tools.cmd` in the repo root, or
 | `Get-PS5Process` / `Stop-PS5Process` | find a pid (objects: Id, Name, MemoryMB; `-All` adds system processes), kill a wedged payload or a port clash. Several payloads run as `payload.elf` |
 | `Dismount-PS5Disc` | `Dismount-PS5Disc -WhatIf` then `Dismount-PS5Disc`: the way to eject the disc (needs no SystemStateManager; refuses while a title runs, `-Force` overrides) |
 | `Expand-PS5Nsz` | `Expand-PS5Nsz -Remote '/data/games/My Game.nsz' -WhatIf`, then without it: makes the `.nsp` next to it, on the console (`-To` for another path; refuses while a title runs, `-Force` overrides) |
+| `Install-PS5Pkg` | `Install-PS5Pkg -Remote /data/torrents/MyGame.pkg -WhatIf`, then without it: installs `.pkg` files that are on the console and returns when they are really installed (`-Reinstall` orders one again; `-Force` loads the receiver even while a title runs) |
 | `Invoke-PS5SsmCommand` | `Invoke-PS5SsmCommand -Command STATUS` (STATUS REBOOT SHUTDOWN RESTMODE EJECT QUIT) |
 | `Watch-PS5Boot` | verdict object for an experiment boot: STABLE / CRASHED / TIMEOUT |
 | `Invoke-PS5LateLoad` | settle the chain, inject a payload late, measure the crash window |
@@ -100,6 +101,18 @@ when anything is wrong: a damaged file never gets the name `.nsp`. Stopping the 
 the connection, does not stop the console: read the status with
 `Receive-PS5Item -Remote /data/nsz-unpack.txt -Local .\nsz.txt` (`state=done` is
 finished). The `.nsz` stays; delete it with `Remove-PS5Item` only after a yes.
+
+## Install a .pkg
+
+`Install-PS5Pkg` returns only when the console has finished, so it can run for a long
+time (about 70 MB/s). Give a game, its update and its DLC in one call: every header is
+read first, then they install in that order. `AlreadyInstalled` means this very package
+is there, not another version of it. It returns one object per package with
+`Kind`, `TitleId`, `InstalledPath` and `AlreadyInstalled`, and throws otherwise; the
+console's own reason is only on the TV. Paths with spaces, `%` or brackets are
+refused: rename with `Move-PS5Item` first. Stopping the command does not stop the
+install; run it again to keep waiting. The `.pkg` stays; delete it with
+`Remove-PS5Item` only after a yes.
 
 ## Copy a disc
 

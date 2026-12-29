@@ -46,6 +46,7 @@ Describe 'FTP session against the fake ftpsrv' {
                         $writer.NewLine = "`r`n"
                         $writer.WriteLine('220 ftpsrv-double ready')
 
+                        $restart = 0
                         while ($true) {
                             $line = $reader.ReadLine()
                             if ($null -eq $line) { break }
@@ -54,6 +55,7 @@ Describe 'FTP session against the fake ftpsrv' {
                             if ($line -match '^USER ') { $writer.WriteLine('230 logged in'); continue }
                             if ($line -match '^PASS ') { $writer.WriteLine('502 not implemented'); continue }
                             if ($line -match '^TYPE ') { $writer.WriteLine('200 ok'); continue }
+                            if ($line -match '^REST (\d+)') { $restart = [int]$Matches[1]; $writer.WriteLine('350 restarting'); continue }
                             if ($line -eq 'SELF') { $writer.WriteLine('200 SELF decryption off'); continue }
                             if ($line -eq 'PASV') {
                                 # [int] casts ROUND in PowerShell: floor first, or the
@@ -95,9 +97,11 @@ Describe 'FTP session against the fake ftpsrv' {
                                 $data = $dataListener.AcceptTcpClient()
                                 try {
                                     $payload = [System.Text.Encoding]::ASCII.GetBytes('hello from the ftpsrv double')
-                                    $data.GetStream().Write($payload, 0, $payload.Length)
+                                    $data.GetStream().Write($payload, $restart, $payload.Length - $restart)
                                 } finally { try { $data.Close() } catch { } }
-                                $writer.WriteLine('226 transfer complete')
+                                # a range reader hangs up early, which the real server may report as an error
+                                $writer.WriteLine($(if ($restart) { '426 transfer aborted' } else { '226 transfer complete' }))
+                                $restart = 0
                                 continue
                             }
                             if ($line -match '^LIST ') {
@@ -258,6 +262,17 @@ Describe 'FTP session against the fake ftpsrv' {
                 $total = $session.ReceiveFile('/data/down.bin', $global:DownloadTargetPath)
                 $total | Should -BeGreaterThan 0
                 (Get-Content -LiteralPath $global:DownloadTargetPath -Raw) | Should -Be 'hello from the ftpsrv double'
+            } finally { $session.Close() }
+        }
+    }
+
+    It 'reads a range, ignores the reply to hanging up and stays usable' {
+        InModuleScope PS5Tools {
+            $session = New-PS5FtpSession -ComputerName 127.0.0.1 -Port $global:ControlPort
+            try {
+                [System.Text.Encoding]::ASCII.GetString($session.ReadRange('/data/down.bin', 6, 4)) | Should -Be 'from'
+                [System.Text.Encoding]::ASCII.GetString($session.ReadRange('/data/down.bin', 22, 100)) | Should -Be 'double'
+                $session.GetSize('/data/boot.log') | Should -Be 4194304
             } finally { $session.Close() }
         }
     }
