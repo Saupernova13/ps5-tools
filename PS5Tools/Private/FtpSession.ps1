@@ -128,6 +128,25 @@ class PS5FtpSession {
         }, $localPath)
     }
 
+    # Part of a file: REST then RETR, hanging up once enough has arrived.
+    [byte[]] ReadRange([string]$remotePath, [long]$offset, [int]$count) {
+        $buffer = New-Object byte[] $count
+        $total = 0
+        $data = $this.OpenData()
+        try {
+            $reply = $this.Invoke("REST $offset")
+            if ($this.LastCode -ge 400) { throw "REST failed: $reply" }
+            $reply = $this.Invoke("RETR $remotePath")
+            if ($this.LastCode -ge 400) { throw "RETR $remotePath failed: $reply" }
+            $stream = $data.GetStream()
+            do { $read = $stream.Read($buffer, $total, $count - $total); $total += $read } while ($read -gt 0 -and $total -lt $count)
+        } finally { $data.Close() }
+        # the completion reply may be a 4xx because we hung up: take it off the line, ignore its code
+        [void]$this.ReadReply()
+        [array]::Resize([ref]$buffer, $total)
+        return $buffer
+    }
+
     [string] ListDirectory([string]$remotePath) {
         return [string]$this.InvokeTransfer("LIST $remotePath", {
             param($data, $ignored)

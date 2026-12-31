@@ -66,6 +66,7 @@
                         <Button x:Name="NewFolderButton" Content="New folder..." Margin="0,0,6,4"/>
                         <Button x:Name="RenameButton" Content="Rename / move..." Margin="0,0,6,4"/>
                         <Button x:Name="UnpackButton" Content="Unpack .nsz" ToolTip="Turn a compressed Switch game into an .nsp, on the PS5" Margin="0,0,6,4"/>
+                        <Button x:Name="InstallPkgButton" Content="Install .pkg" ToolTip="Install a .pkg that is on the PS5" Margin="0,0,6,4"/>
                         <Button x:Name="DeleteButton" Content="Delete" Margin="0,0,6,4"/>
                     </WrapPanel>
                 </Grid>

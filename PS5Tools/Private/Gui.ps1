@@ -665,6 +665,17 @@ function Initialize-PS5GuiHandlers {
             @{ Command = 'Expand-PS5Nsz'; Parameters = @{ Remote = (Join-PS5RemotePath $listed $_.Name) } }
         })
     }
+    $actions.InstallPkgButton = {
+        $g = $script:PS5Gui
+        $files = @($g.FilesList.SelectedItems | Where-Object { -not $_.IsDirectory -and $_.Name -like '*.pkg' })
+        if ($files.Count -eq 0) { Add-PS5GuiOutput 'Select the .pkg files to install first.'; return }
+        if (-not (Confirm-PS5Gui ("Install on the PS5? This can disturb a running game.`n`n" + (($files | ForEach-Object Name) -join "`n")))) { return }
+        Add-PS5GuiOutput 'The console does the installing and goes on when you press Stop. The .pkg stays.'
+        $listed = $g.ListedPath
+        Start-PS5GuiFileJob @($files | ForEach-Object {
+            @{ Command = 'Install-PS5Pkg'; Parameters = @{ Remote = (Join-PS5RemotePath $listed $_.Name) } }
+        })
+    }
     $actions.DeleteButton = {
         $g = $script:PS5Gui
         $selected = @($g.FilesList.SelectedItems)
